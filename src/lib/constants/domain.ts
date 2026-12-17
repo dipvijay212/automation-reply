@@ -1,0 +1,172 @@
+/**
+ * Allowed values for text columns guarded by CHECK constraints.
+ * MUST stay in sync with supabase/migrations (constraint names in comments).
+ * The generated Database types see these columns as `string`; these unions
+ * restore precision in app code and Zod schemas.
+ */
+
+// profiles_role_valid
+export const PROFILE_ROLES = ["admin", "viewer"] as const;
+
+// Retailers offered for new links (the DB accepts any lowercase slug).
+export const RETAILERS = ["amazon", "flipkart"] as const;
+
+export { RETAILER_LABELS } from "../../../supabase/functions/_shared/automation/values.ts";
+
+// Networks offered for new links (the DB accepts any lowercase slug).
+export const AFFILIATE_NETWORKS = [
+  "earnkaro",
+  "amazon_associates",
+  "flipkart_affiliate",
+  "other",
+] as const;
+
+/** Includes networks that older links may still use. */
+export const AFFILIATE_NETWORK_LABELS = {
+  earnkaro: "EarnKaro",
+  amazon_associates: "Amazon Associates",
+  flipkart_affiliate: "Flipkart Affiliate",
+  other: "Other",
+  cuelinks: "Cuelinks",
+  admitad: "Admitad",
+  direct: "Direct program",
+} as const;
+
+// affiliate_links_allowed_channels_valid
+export const PROMOTION_CHANNELS = [
+  "instagram_bio",
+  "instagram_story",
+  "instagram_dm",
+  "whatsapp",
+  "telegram",
+  "public_page",
+] as const;
+
+export const PROMOTION_CHANNEL_LABELS: Record<(typeof PROMOTION_CHANNELS)[number], string> = {
+  instagram_bio: "Instagram bio",
+  instagram_story: "Instagram story",
+  instagram_dm: "Instagram DM",
+  whatsapp: "WhatsApp",
+  telegram: "Telegram",
+  public_page: "Public product page",
+};
+
+// affiliate_links_verification_status_valid
+export const LINK_VERIFICATION_STATUSES = ["unverified", "verified", "broken"] as const;
+
+export const LINK_VERIFICATION_LABELS: Record<(typeof LINK_VERIFICATION_STATUSES)[number], string> =
+  {
+    unverified: "Not verified",
+    verified: "Verified",
+    broken: "Not working",
+  };
+
+/** Label for a stored slug; unknown slugs are shown as they are. */
+export function labelFor(labels: Record<string, string>, value: string): string {
+  return labels[value] ?? value;
+}
+
+/** Needed by the Instagram workflow. Same list as _shared/instagram/meta.ts. */
+export const INSTAGRAM_PERMISSIONS = [
+  "instagram_business_basic",
+  "instagram_business_manage_comments",
+  "instagram_business_manage_messages",
+] as const;
+
+// instagram_accounts_account_type_valid
+export const INSTAGRAM_ACCOUNT_TYPES = ["BUSINESS", "MEDIA_CREATOR"] as const;
+
+// instagram_reels_media_type_valid
+export const INSTAGRAM_MEDIA_TYPES = ["VIDEO", "IMAGE", "CAROUSEL_ALBUM"] as const;
+
+// automations_trigger_type_valid
+export const AUTOMATION_TRIGGERS = ["comment", "dm"] as const;
+
+export const AUTOMATION_TRIGGER_LABELS: Record<(typeof AUTOMATION_TRIGGERS)[number], string> = {
+  comment: "Comment keyword",
+  dm: "DM keyword",
+};
+
+// automations_match_mode_valid
+export const MATCH_MODES = ["exact", "contains", "contains_word"] as const;
+
+export const MATCH_MODE_LABELS: Record<(typeof MATCH_MODES)[number], string> = {
+  contains_word: "Whole word",
+  exact: "Exact match",
+  contains: "Contains",
+};
+
+/** Instagram limits mirrored by automations_*_reply_length constraints. */
+export const REPLY_LIMITS = {
+  publicReply: 2200,
+  privateReply: 1000,
+  keywords: 25,
+  keywordLength: 50,
+} as const;
+
+// webhook_events_status_valid
+export const WEBHOOK_EVENT_STATUSES = [
+  "received",
+  "queued",
+  "processed",
+  "ignored",
+  "failed",
+] as const;
+
+// message_queue_message_type_valid
+export const QUEUE_MESSAGE_TYPES = ["comment_reply", "private_reply"] as const;
+
+// message_queue_status_valid
+// uncertain = it may have been sent: never resent by itself, waits for review.
+export const QUEUE_STATUSES = [
+  "pending",
+  "processing",
+  "accepted",
+  "failed",
+  "expired",
+  "cancelled",
+  "uncertain",
+] as const;
+
+// message_logs_direction_valid / message_type_valid / status_valid
+export const MESSAGE_DIRECTIONS = ["inbound", "outbound"] as const;
+export const MESSAGE_LOG_TYPES = [
+  "comment",
+  "comment_reply",
+  "private_reply",
+  "direct_message",
+] as const;
+export const MESSAGE_LOG_STATUSES = ["received", "sent", "failed", "skipped"] as const;
+
+// affiliate_earnings_status_valid, in the order a commission usually goes through.
+export const EARNING_STATUSES = ["estimated", "pending", "confirmed", "paid"] as const;
+
+export const EARNING_STATUS_LABELS: Record<(typeof EARNING_STATUSES)[number], string> = {
+  estimated: "Estimated",
+  pending: "Pending",
+  confirmed: "Confirmed",
+  paid: "Paid",
+};
+
+// audit_logs_actor_type_valid
+export const AUDIT_ACTOR_TYPES = ["admin", "system"] as const;
+
+/** Keys seeded by the analytics_settings_audit and later migrations. */
+export const SETTING_KEYS = {
+  publicPageEnabled: "public_page.enabled",
+  publicPageContactEmail: "public_page.contact_email",
+  automationsEnabled: "automations.enabled",
+  messagesMaxAttempts: "messages.max_attempts",
+  privateRepliesPerHour: "messages.private_replies_per_hour",
+  usagePausePercent: "messages.usage_pause_percent",
+  edgeCallsPerMonth: "platform.edge_invocations_per_month",
+  webhooksRetentionDays: "webhooks.retention_days",
+  messagesRetentionDays: "messages.retention_days",
+  clicksEnabled: "analytics.clicks_enabled",
+} as const;
+
+/** product_images.status (product_images_status_valid). */
+export const PRODUCT_IMAGE_STATUSES = ["pending", "ready"] as const;
+
+/** Supabase Storage bucket for product images (private; see the product_images migration). */
+export const PRODUCT_IMAGES_BUCKET = "product-images";
