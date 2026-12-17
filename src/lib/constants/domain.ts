@@ -128,6 +128,19 @@ export const QUEUE_STATUSES = [
   "uncertain",
 ] as const;
 
+/** Failure reasons that are permanent and never eligible for manual retry. */
+export const NON_RETRYABLE_FAILURE_REASONS = [
+  "reply_window_expired",
+  "comment_not_found",
+  "comment_not_eligible",
+  "recipient_unavailable",
+  "handled_by_other_app",
+  "unsupported_message",
+  "invalid_request",
+  "no_clear_answer",
+  "not_sent",
+] as const;
+
 // message_logs_direction_valid / message_type_valid / status_valid
 export const MESSAGE_DIRECTIONS = ["inbound", "outbound"] as const;
 export const MESSAGE_LOG_TYPES = [
@@ -153,6 +166,15 @@ export const AUDIT_ACTOR_TYPES = ["admin", "system"] as const;
 
 /** Keys seeded by the analytics_settings_audit and later migrations. */
 export const SETTING_KEYS = {
+  brandName: "brand.name",
+  brandLogoUrl: "brand.logo_url",
+  brandTagline: "brand.tagline",
+  defaultCurrency: "catalog.default_currency",
+  priceVerificationIntervalDays: "catalog.price_verification_interval_days",
+  defaultKeywords: "automations.default_keywords",
+  defaultPrivateReplyTemplate: "automations.default_private_reply_template",
+  defaultAffiliateDisclosure: "automations.default_affiliate_disclosure",
+  whatsappChannelUrl: "whatsapp.channel_url",
   publicPageEnabled: "public_page.enabled",
   publicPageContactEmail: "public_page.contact_email",
   automationsEnabled: "automations.enabled",
@@ -162,8 +184,12 @@ export const SETTING_KEYS = {
   edgeCallsPerMonth: "platform.edge_invocations_per_month",
   webhooksRetentionDays: "webhooks.retention_days",
   messagesRetentionDays: "messages.retention_days",
+  auditRetentionDays: "audit.retention_days",
   clicksEnabled: "analytics.clicks_enabled",
 } as const;
+
+/** Supported product/default currencies (ISO 4217). */
+export const SUPPORTED_CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED", "SGD"] as const;
 
 /** product_images.status (product_images_status_valid). */
 export const PRODUCT_IMAGE_STATUSES = ["pending", "ready"] as const;

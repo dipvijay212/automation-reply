@@ -47,6 +47,7 @@ export type ProductDetail = {
   links: AffiliateLinkItem[];
   automations: { id: string; name: string; is_enabled: boolean; trigger_type: string }[];
   clickCount: number;
+  priceVerificationIntervalDays: number;
 };
 
 const THUMBNAIL_SECONDS = 60 * 60;
@@ -169,7 +170,7 @@ export async function getProductDetail(id: string): Promise<ProductDetail | null
   if (error) throw new Error("Could not load the product.", { cause: error });
   if (!product) return null;
 
-  const [links, automations, clicks, image] = await Promise.all([
+  const [links, automations, clicks, image, intervalSetting] = await Promise.all([
     listProductLinks(id),
     supabase
       .from("automations")
@@ -178,11 +179,19 @@ export async function getProductDetail(id: string): Promise<ProductDetail | null
       .order("created_at"),
     supabase.rpc("product_click_count", { p_product_id: id }),
     product.image_id ? loadAdminProductImage(supabase, product.image_id) : Promise.resolve(null),
+    supabase
+      .from("settings")
+      .select("value")
+      .eq("key", "catalog.price_verification_interval_days")
+      .maybeSingle(),
   ]);
   if (automations.error) {
     throw new Error("Could not load automations.", { cause: automations.error });
   }
   if (clicks.error) throw new Error("Could not load the clicks.", { cause: clicks.error });
+  const rawInterval = Number(intervalSetting.data?.value);
+  const priceVerificationIntervalDays =
+    Number.isInteger(rawInterval) && rawInterval >= 1 && rawInterval <= 365 ? rawInterval : 7;
 
   return {
     product,
@@ -190,13 +199,14 @@ export async function getProductDetail(id: string): Promise<ProductDetail | null
     links,
     automations: automations.data,
     clickCount: Number(clicks.data ?? 0),
+    priceVerificationIntervalDays,
   };
 }
 
 // -----------------------------------------------------------------------------
 // Create / update
 // -----------------------------------------------------------------------------
-function toRow(values: ProductFormValues, previousVerifiedAt: string | null) {
+function toRow(values: ProductFormValues, previousVerifiedAt: string | null, currency?: string) {
   return {
     name: values.name,
     slug: values.slug,
@@ -204,7 +214,7 @@ function toRow(values: ProductFormValues, previousVerifiedAt: string | null) {
     category: values.category ?? null,
     display_price: values.displayPrice ?? null,
     original_price: values.originalPrice ?? null,
-    currency: PRODUCT_CURRENCY,
+    currency: currency && /^[A-Z]{3}$/.test(currency) ? currency : PRODUCT_CURRENCY,
     price_last_verified_at: values.priceVerifiedOn
       ? verificationTimestamp(values.priceVerifiedOn, previousVerifiedAt)
       : null,
@@ -225,10 +235,17 @@ export async function createProduct(
   if (!parsed.success) return invalid(parsed.error);
 
   const supabase = await createClient();
+  const currencySetting = await supabase
+    .from("settings")
+    .select("value")
+    .eq("key", "catalog.default_currency")
+    .maybeSingle();
+  const defaultCurrency =
+    typeof currencySetting.data?.value === "string" ? currencySetting.data.value : undefined;
   // product_code is assigned by the database (sequence + trigger).
   const { data, error } = await supabase
     .from("products")
-    .insert(toRow(parsed.data, null))
+    .insert(toRow(parsed.data, null, defaultCurrency))
     .select("id, product_code")
     .single();
   if (error) return productDbError(error, "Could not create the product. Try again.");

@@ -6,6 +6,7 @@ import { connection } from "next/server";
 
 import { connectionState } from "@/lib/instagram/connection-state";
 import { createClient } from "@/lib/supabase/server";
+import { maskHandle } from "@/lib/utils/privacy";
 import type { ActionResult } from "@/types/action";
 import type { Json } from "@/types/database";
 
@@ -39,6 +40,133 @@ export type InstagramComment = {
   signedWith: string | null;
   receivedAt: string;
 };
+
+export type InstagramDiagnostics = {
+  mediaSync: {
+    status: string;
+    startedAt: string;
+    finishedAt: string | null;
+    lastCompletedAt: string | null;
+    fetchedCount: number;
+    missingCount: number;
+    error: string | null;
+    retryAt: string | null;
+  } | null;
+  lastWebhook: {
+    receivedAt: string;
+    field: string | null;
+    status: string;
+    signedWith: string | null;
+  } | null;
+  lastApiError: {
+    source: string;
+    message: string;
+    occurredAt: string | null;
+  } | null;
+};
+
+export async function getInstagramDiagnostics(accountId: string): Promise<InstagramDiagnostics> {
+  const supabase = await createClient();
+  const [accountRes, syncRes, webhookRes, logErrorRes] = await Promise.all([
+    supabase
+      .from("instagram_accounts")
+      .select("health_error, permission_error, last_checked_at")
+      .eq("id", accountId)
+      .maybeSingle(),
+    supabase
+      .from("instagram_media_sync")
+      .select(
+        "status, started_at, finished_at, last_completed_at, fetched_count, missing_count, error, retry_at",
+      )
+      .eq("instagram_account_id", accountId)
+      .maybeSingle(),
+    supabase
+      .from("webhook_events")
+      .select("received_at, field, status, payload")
+      .eq("instagram_account_id", accountId)
+      .eq("signature_valid", true)
+      .in("status", ["received", "queued", "processed"])
+      .order("received_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("message_logs")
+      .select("error_message, created_at")
+      .eq("instagram_account_id", accountId)
+      .eq("status", "failed")
+      .not("error_message", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  const err = accountRes.error ?? syncRes.error ?? webhookRes.error ?? logErrorRes.error;
+  if (err) throw new Error("Could not load Instagram diagnostics.", { cause: err });
+
+  const candidates: { source: string; message: string; occurredAt: string | null; ts: number }[] =
+    [];
+  if (accountRes.data?.health_error) {
+    candidates.push({
+      source: "Account health check",
+      message: accountRes.data.health_error,
+      occurredAt: accountRes.data.last_checked_at,
+      ts: accountRes.data.last_checked_at ? Date.parse(accountRes.data.last_checked_at) : 0,
+    });
+  }
+  if (accountRes.data?.permission_error) {
+    candidates.push({
+      source: "Permissions",
+      message: accountRes.data.permission_error,
+      occurredAt: accountRes.data.last_checked_at,
+      ts: accountRes.data.last_checked_at ? Date.parse(accountRes.data.last_checked_at) : 0,
+    });
+  }
+  if (syncRes.data?.error) {
+    const at = syncRes.data.finished_at ?? syncRes.data.started_at;
+    candidates.push({
+      source: "Media sync",
+      message: syncRes.data.error,
+      occurredAt: at,
+      ts: Date.parse(at),
+    });
+  }
+  if (logErrorRes.data?.error_message) {
+    candidates.push({
+      source: "Messaging API",
+      message: logErrorRes.data.error_message,
+      occurredAt: logErrorRes.data.created_at,
+      ts: Date.parse(logErrorRes.data.created_at),
+    });
+  }
+  candidates.sort((a, b) => b.ts - a.ts);
+  const topError = candidates[0] ?? null;
+
+  return {
+    mediaSync: syncRes.data
+      ? {
+          status: syncRes.data.status,
+          startedAt: syncRes.data.started_at,
+          finishedAt: syncRes.data.finished_at,
+          lastCompletedAt: syncRes.data.last_completed_at,
+          fetchedCount: syncRes.data.fetched_count,
+          missingCount: syncRes.data.missing_count,
+          error: syncRes.data.error,
+          retryAt: syncRes.data.retry_at,
+        }
+      : null,
+    lastWebhook: webhookRes.data
+      ? {
+          receivedAt: webhookRes.data.received_at,
+          field: webhookRes.data.field,
+          status: webhookRes.data.status,
+          signedWith: text(field(webhookRes.data.payload, "signed_with")),
+        }
+      : null,
+    lastApiError: topError
+      ? { source: topError.source, message: topError.message, occurredAt: topError.occurredAt }
+      : null,
+  };
+}
 
 /** Progress of the test workflow, from what Meta confirmed or sent. */
 export async function getInstagramWorkflow(accountId: string) {
@@ -76,7 +204,7 @@ export async function getInstagramWorkflow(accountId: string) {
       const value = field(event.payload, "value");
       return {
         id: event.id,
-        username: text(field(field(value, "from"), "username")),
+        username: maskHandle(text(field(field(value, "from"), "username"))),
         text: text(field(value, "text")),
         status: event.status,
         note: event.last_error,

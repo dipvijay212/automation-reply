@@ -18,6 +18,14 @@ export async function reviewMessageAction(
   return service.reviewMessage(id, outcome);
 }
 
+export async function retryFailedMessageAction(id: string): Promise<ActionResult> {
+  await requireAdmin();
+  if (!z.uuid().safeParse(id).success) {
+    return { ok: false, error: "This message no longer exists." };
+  }
+  return service.retryFailedMessage(id);
+}
+
 export async function setAutomationsSwitchAction(on: boolean): Promise<ActionResult> {
   await requireAdmin();
   return service.setAutomationsSwitch(on === true);

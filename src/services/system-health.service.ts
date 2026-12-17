@@ -2,14 +2,41 @@ import "server-only";
 
 import { connection } from "next/server";
 
-import { CONNECTION_STATES } from "@/lib/instagram/connection-state";
 import { SETTING_KEYS } from "@/lib/constants/domain";
+import {
+  CONNECTION_STATES,
+  EXPIRY_WARNING_DAYS,
+  daysUntilExpiry,
+} from "@/lib/instagram/connection-state";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateTime, formatNumber } from "@/lib/utils/format";
 import { getInstagramConnection } from "@/services/instagram.service";
-
 import type { HealthCheck } from "@/types/domain";
+
+export type SystemHealthMetrics = {
+  pendingJobs: number;
+  processingJobs: number;
+  failedJobs: number;
+  failedJobs24h: number;
+  uncertainJobs: number;
+  lastWorkerSuccessAt: string | null;
+  lastWebhookAt: string | null;
+  lastRateLimitAt: string | null;
+  rateLimitPausedUntil: string | null;
+};
+
+export type SystemHealthReport = {
+  checks: HealthCheck[];
+  metrics: SystemHealthMetrics;
+};
+
+type CronJobInfo = {
+  jobname: string;
+  schedule: string;
+  last_run_at: string | null;
+  last_status: string | null;
+};
 
 /** True when a variable is present and non-empty. Never returns its value. */
 function isSet(name: string): boolean {
@@ -34,8 +61,7 @@ function configCheck(
 }
 
 /**
- * Checks that the Supabase API is reachable using the public health endpoint
- * of Supabase Auth. Uses only the publishable key.
+ * Checks that the Supabase Auth API is reachable using only the publishable key.
  */
 async function supabaseReachability(): Promise<HealthCheck> {
   const base = { id: "supabase-api", label: "Supabase API reachable" };
@@ -60,91 +86,310 @@ async function supabaseReachability(): Promise<HealthCheck> {
 }
 
 /**
- * Confirms the migrations are applied by calling the public catalogue
- * function as the anon role (exactly what the shop will do).
+ * Live database connectivity check: queries public catalog RPC as anon and
+ * admin health RPC as authenticated admin, measuring round-trip latency.
  */
-async function databaseSchema(): Promise<HealthCheck> {
-  const base = { id: "database-schema", label: "Database migrations applied" };
+async function databaseConnectivity(): Promise<{
+  check: HealthCheck;
+  details: Awaited<ReturnType<typeof loadHealthDetails>> | null;
+}> {
+  const base = { id: "database-connectivity", label: "Database connectivity & migrations" };
+  const started = performance.now();
   try {
-    const { error } = await createPublicClient().rpc("get_published_products", { p_limit: 1 });
-    if (!error) return { ...base, state: "ok", detail: "Public catalogue function is available" };
-    return {
-      ...base,
-      state: "error",
-      detail:
-        error.code === "PGRST202" ? "Not applied: run the Supabase migrations" : error.message,
-    };
-  } catch {
-    return { ...base, state: "error", detail: "Could not reach the database" };
-  }
-}
-
-async function instagramAccount(): Promise<HealthCheck> {
-  const base = { id: "instagram-account", label: "Instagram account" };
-  try {
-    const { state, account } = await getInstagramConnection();
-    const { label, tone, hint } = CONNECTION_STATES[state];
-    if (state !== "connected") {
+    const [anonRes, details] = await Promise.all([
+      createPublicClient().rpc("get_published_products", { p_limit: 1 }),
+      loadHealthDetails(),
+    ]);
+    const ms = Math.round(performance.now() - started);
+    if (anonRes.error) {
       return {
-        ...base,
-        state: tone === "danger" ? "error" : "warning",
-        detail: `${label}: ${hint}`,
+        check: {
+          ...base,
+          state: "error",
+          detail:
+            anonRes.error.code === "PGRST202"
+              ? "Migrations not applied: public catalog RPC missing"
+              : anonRes.error.message,
+        },
+        details,
       };
     }
-    return account?.webhook_subscribed_at
-      ? { ...base, state: "ok", detail: `@${account.username}, subscribed to comments` }
-      : { ...base, state: "warning", detail: `@${account?.username}, not subscribed to comments` };
-  } catch {
-    return { ...base, state: "error", detail: "Could not load the connection" };
+    if (!details) {
+      return {
+        check: {
+          ...base,
+          state: "error",
+          detail: "Live admin health RPC returned no data (check latest migrations)",
+        },
+        details: null,
+      };
+    }
+    return {
+      check: { ...base, state: "ok", detail: `Connected and verified in ${ms} ms` },
+      details,
+    };
+  } catch (err) {
+    return {
+      check: {
+        ...base,
+        state: "error",
+        detail: err instanceof Error ? err.message : "Could not reach the database",
+      },
+      details: null,
+    };
   }
 }
 
-/** Cron runs every minute, so due work that waits longer means it isn't running. */
-async function messageQueue(): Promise<HealthCheck> {
-  const base = { id: "message-queue", label: "Message queue" };
+async function loadHealthDetails() {
   const supabase = await createClient();
-  const late = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-  const count = { count: "exact", head: true } as const;
-  const [jobs, comments, uncertain, account] = await Promise.all([
-    supabase
-      .from("message_queue")
-      .select("id", count)
-      .eq("status", "pending")
-      .lt("next_attempt_at", late),
-    supabase
-      .from("webhook_events")
-      .select("id", count)
-      .eq("status", "queued")
-      .lt("next_attempt_at", late),
-    supabase.from("message_queue").select("id", count).eq("status", "uncertain"),
-    supabase
-      .from("instagram_accounts")
-      .select("sending_paused_until")
-      .eq("is_active", true)
-      .maybeSingle(),
-  ]);
-  if (jobs.error || comments.error || uncertain.error || account.error) {
-    return { ...base, state: "error", detail: "Could not load the queue" };
+  const { data, error } = await supabase.rpc("get_system_health_details");
+  if (error || !data[0]) return null;
+  return data[0];
+}
+
+function webhookStatusCheck(
+  account: Awaited<ReturnType<typeof getInstagramConnection>>["account"],
+  details: NonNullable<Awaited<ReturnType<typeof loadHealthDetails>>> | null,
+): HealthCheck {
+  const base = { id: "webhook-status", label: "Webhook status" };
+  if (!account) {
+    return { ...base, state: "warning", detail: "No Instagram account connected" };
   }
-  const pausedUntil = account.data?.sending_paused_until;
-  if (pausedUntil && new Date(pausedUntil) > new Date()) {
+  if (!account.webhook_subscribed_at) {
     return {
       ...base,
       state: "warning",
-      detail: `Paused for Meta's rate limit until ${formatDateTime(pausedUntil)}`,
+      detail: `@${account.username} is not subscribed to webhook events`,
     };
   }
-  const waiting = (jobs.count ?? 0) + (comments.count ?? 0);
-  if (waiting > 0) {
+  if (!details) {
+    return { ...base, state: "error", detail: "Unable to verify webhook events in database" };
+  }
+  const failures = Number(details.recent_webhook_failures_24h);
+  const lastOk = details.last_successful_webhook_at;
+  if (failures > 0) {
+    return {
+      ...base,
+      state: "warning",
+      detail: `${failures} failed webhook event${failures === 1 ? "" : "s"} in last 24h${
+        lastOk ? ` · last accepted ${formatDateTime(lastOk)}` : ""
+      }`,
+    };
+  }
+  return {
+    ...base,
+    state: "ok",
+    detail: lastOk
+      ? `Subscribed (${account.webhook_fields.join(", ")}) · last event ${formatDateTime(lastOk)}`
+      : `Subscribed (${account.webhook_fields.join(", ")}) · awaiting first event`,
+  };
+}
+
+function queueStatusCheck(
+  details: NonNullable<Awaited<ReturnType<typeof loadHealthDetails>>> | null,
+): HealthCheck {
+  const base = { id: "queue-status", label: "Message queue" };
+  if (!details) {
+    return { ...base, state: "error", detail: "Could not read live queue state" };
+  }
+  const stuck = Number(details.stuck_jobs) + Number(details.stuck_events);
+  const pending = Number(details.pending_jobs);
+  const processing = Number(details.processing_jobs);
+  const uncertain = Number(details.uncertain_jobs);
+  const failed = Number(details.failed_jobs);
+
+  if (stuck > 0) {
     return {
       ...base,
       state: "error",
-      detail: `${waiting} waiting for more than 10 minutes. Is the Cron job scheduled, or is the hourly limit reached?`,
+      detail: `${stuck} overdue item${stuck === 1 ? "" : "s"} waiting >10 minutes (worker/Cron may be stopped or rate-limited)`,
     };
   }
-  return uncertain.count
-    ? { ...base, state: "warning", detail: `${uncertain.count} uncertain: review under Messages` }
-    : { ...base, state: "ok", detail: "Nothing is stuck" };
+  if (uncertain > 0) {
+    return {
+      ...base,
+      state: "warning",
+      detail: `${uncertain} uncertain job${uncertain === 1 ? "" : "s"} awaiting manual review under Messages`,
+    };
+  }
+  if (Number(details.failed_jobs_24h) > 0) {
+    return {
+      ...base,
+      state: "warning",
+      detail: `${details.failed_jobs_24h} failed in last 24h (${failed} total failed, ${pending} pending)`,
+    };
+  }
+  return {
+    ...base,
+    state: "ok",
+    detail: `${pending} pending, ${processing} processing, ${failed} failed`,
+  };
+}
+
+const EXPECTED_CRON_JOBS = ["send-private-reply", "refresh-instagram-token", "purge-webhook-events"];
+
+function cronStatusCheck(
+  details: NonNullable<Awaited<ReturnType<typeof loadHealthDetails>>> | null,
+): HealthCheck {
+  const base = { id: "cron-status", label: "Cron jobs" };
+  if (!details) {
+    return { ...base, state: "error", detail: "Could not check Cron status" };
+  }
+  if (!details.cron_available) {
+    return {
+      ...base,
+      state: "warning",
+      detail:
+        "pg_cron catalog is not accessible from this role or Cron is not enabled — verify Integrations → Cron in Supabase",
+    };
+  }
+  const jobs = Array.isArray(details.cron_jobs) ? (details.cron_jobs as CronJobInfo[]) : [];
+  const missing = EXPECTED_CRON_JOBS.filter((name) => !jobs.some((j) => j.jobname === name));
+  if (missing.length > 0) {
+    return {
+      ...base,
+      state: "warning",
+      detail: `Missing scheduled jobs: ${missing.join(", ")} (run private.schedule_jobs)`,
+    };
+  }
+  const failed = jobs.filter((j) => j.last_status && j.last_status.toLowerCase() === "failed");
+  if (failed.length > 0) {
+    return {
+      ...base,
+      state: "error",
+      detail: `Last Cron run failed for: ${failed.map((j) => j.jobname).join(", ")}`,
+    };
+  }
+  const latestRun = jobs
+    .map((j) => j.last_run_at)
+    .filter((d): d is string => Boolean(d))
+    .sort()
+    .at(-1);
+  return {
+    ...base,
+    state: "ok",
+    detail: latestRun
+      ? `All ${EXPECTED_CRON_JOBS.length} jobs scheduled · latest run ${formatDateTime(latestRun)}`
+      : `All ${EXPECTED_CRON_JOBS.length} jobs scheduled (no run history recorded yet)`,
+  };
+}
+
+function workerStatusCheck(
+  details: NonNullable<Awaited<ReturnType<typeof loadHealthDetails>>> | null,
+): HealthCheck {
+  const base = { id: "worker-execution", label: "Worker execution" };
+  if (!details) {
+    return { ...base, state: "error", detail: "Could not verify worker execution" };
+  }
+  const lastSuccess = details.last_worker_success_at;
+  const stuck = Number(details.stuck_jobs) + Number(details.stuck_events);
+  if (stuck > 0) {
+    return {
+      ...base,
+      state: "error",
+      detail: `${stuck} due item${stuck === 1 ? "" : "s"} overdue${
+        lastSuccess ? ` · last success ${formatDateTime(lastSuccess)}` : ""
+      }`,
+    };
+  }
+  if (!lastSuccess) {
+    return {
+      ...base,
+      state: "warning",
+      detail: "No successful automated reply recorded yet",
+    };
+  }
+  return {
+    ...base,
+    state: "ok",
+    detail: `Last successful send ${formatDateTime(lastSuccess)}`,
+  };
+}
+
+function instagramTokenCheck(
+  conn: Awaited<ReturnType<typeof getInstagramConnection>>,
+): HealthCheck {
+  const base = { id: "instagram-token", label: "Instagram token & connection" };
+  const { state, account } = conn;
+  const { label, tone, hint } = CONNECTION_STATES[state];
+  if (!account) {
+    return { ...base, state: "warning", detail: "Disconnected: no account connected" };
+  }
+  if (state !== "connected") {
+    return {
+      ...base,
+      state: tone === "danger" ? "error" : "warning",
+      detail: `${label}: ${hint}`,
+    };
+  }
+  const days = daysUntilExpiry(account.token_expires_at);
+  if (days !== null && days <= EXPIRY_WARNING_DAYS) {
+    return {
+      ...base,
+      state: "warning",
+      detail: `@${account.username} token expires in ${days} day${days === 1 ? "" : "s"}`,
+    };
+  }
+  return {
+    ...base,
+    state: "ok",
+    detail: `@${account.username} · valid${days !== null ? ` (${days} days left)` : ""}`,
+  };
+}
+
+async function rateLimitCheck(
+  account: Awaited<ReturnType<typeof getInstagramConnection>>["account"],
+  details: NonNullable<Awaited<ReturnType<typeof loadHealthDetails>>> | null,
+): Promise<{ check: HealthCheck; pausedUntil: string | null }> {
+  const base = { id: "rate-limit-status", label: "Rate-limit status" };
+  const pausedUntil = account?.sending_paused_until ?? null;
+  if (pausedUntil && new Date(pausedUntil) > new Date()) {
+    return {
+      pausedUntil,
+      check: {
+        ...base,
+        state: "warning",
+        detail: `Sending paused by Meta rate limit until ${formatDateTime(pausedUntil)}`,
+      },
+    };
+  }
+
+  let syncRetryAt: string | null = null;
+  if (account) {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from("instagram_media_sync")
+      .select("retry_at")
+      .eq("instagram_account_id", account.id)
+      .maybeSingle();
+    if (data?.retry_at && new Date(data.retry_at) > new Date()) syncRetryAt = data.retry_at;
+  }
+  if (syncRetryAt) {
+    return {
+      pausedUntil: syncRetryAt,
+      check: {
+        ...base,
+        state: "warning",
+        detail: `Media sync rate-limited until ${formatDateTime(syncRetryAt)}`,
+      },
+    };
+  }
+
+  if (details?.last_rate_limit_at) {
+    return {
+      pausedUntil: null,
+      check: {
+        ...base,
+        state: "ok",
+        detail: `No active pause · last rate limit ${formatDateTime(details.last_rate_limit_at)}`,
+      },
+    };
+  }
+
+  return {
+    pausedUntil: null,
+    check: { ...base, state: "ok", detail: "No rate limits recorded" },
+  };
 }
 
 async function edgeFunctionCalls(): Promise<HealthCheck> {
@@ -152,7 +397,6 @@ async function edgeFunctionCalls(): Promise<HealthCheck> {
   const supabase = await createClient();
   const month = `${new Date().toISOString().slice(0, 7)}-01`;
   const [calls, setting] = await Promise.all([
-    // At most 2 callers x 9 functions x 31 days: below the API's 1000 rows.
     supabase.from("edge_function_calls").select("calls, failures, caller").gte("day", month),
     supabase
       .from("settings")
@@ -161,7 +405,7 @@ async function edgeFunctionCalls(): Promise<HealthCheck> {
       .maybeSingle(),
   ]);
   if (calls.error || setting.error) {
-    return { ...base, state: "error", detail: "Could not load the calls" };
+    return { ...base, state: "error", detail: "Could not load Edge Function call counts" };
   }
   const total = calls.data.reduce((sum, row) => sum + row.calls, 0);
   const scheduled = calls.data.reduce((n, row) => n + (row.caller === "cron" ? row.calls : 0), 0);
@@ -175,11 +419,11 @@ async function edgeFunctionCalls(): Promise<HealthCheck> {
   };
 }
 
-/** Configuration and connectivity checks for the admin System Health page. */
-export async function getSystemHealth(): Promise<HealthCheck[]> {
+/** Configuration and live connectivity checks for the admin System Health page. */
+export async function getSystemHealthReport(): Promise<SystemHealthReport> {
   await connection();
 
-  const checks: HealthCheck[] = [
+  const configChecks: HealthCheck[] = [
     configCheck(
       "supabase-public",
       "Supabase public config",
@@ -192,14 +436,45 @@ export async function getSystemHealth(): Promise<HealthCheck[]> {
     configCheck("cron", "Scheduled jobs secret", ["CRON_SECRET"], false),
   ];
 
-  const [reachability, schema, instagram, queue, calls] = await Promise.all([
+  const [reachability, dbRes, igConn, callsCheck] = await Promise.all([
     supabaseReachability(),
-    databaseSchema(),
-    instagramAccount(),
-    messageQueue(),
+    databaseConnectivity(),
+    getInstagramConnection().catch(() => ({ state: "disconnected" as const, usable: false, account: null })),
     edgeFunctionCalls(),
   ]);
-  checks.splice(1, 0, reachability, schema);
-  checks.push(instagram, queue, calls);
-  return checks;
+
+  const details = dbRes.details;
+  const rateLimit = await rateLimitCheck(igConn.account, details);
+
+  const checks: HealthCheck[] = [
+    dbRes.check,
+    reachability,
+    instagramTokenCheck(igConn),
+    webhookStatusCheck(igConn.account, details),
+    queueStatusCheck(details),
+    cronStatusCheck(details),
+    workerStatusCheck(details),
+    rateLimit.check,
+    callsCheck,
+    ...configChecks,
+  ];
+
+  const metrics: SystemHealthMetrics = {
+    pendingJobs: Number(details?.pending_jobs ?? 0),
+    processingJobs: Number(details?.processing_jobs ?? 0),
+    failedJobs: Number(details?.failed_jobs ?? 0),
+    failedJobs24h: Number(details?.failed_jobs_24h ?? 0),
+    uncertainJobs: Number(details?.uncertain_jobs ?? 0),
+    lastWorkerSuccessAt: details?.last_worker_success_at ?? null,
+    lastWebhookAt: details?.last_successful_webhook_at ?? details?.last_webhook_at ?? null,
+    lastRateLimitAt: details?.last_rate_limit_at ?? null,
+    rateLimitPausedUntil: rateLimit.pausedUntil,
+  };
+
+  return { checks, metrics };
+}
+
+/** Backwards-compatible wrapper returning only the checks list. */
+export async function getSystemHealth(): Promise<HealthCheck[]> {
+  return (await getSystemHealthReport()).checks;
 }

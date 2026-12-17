@@ -6,14 +6,21 @@ import { buttonVariants } from "@/components/ui/button";
 import { routes } from "@/lib/constants/routes";
 import { instagramProfileUrl } from "@/lib/constants/site";
 import { cn } from "@/lib/utils/cn";
-import { getPublicPageOrDefault } from "@/services/catalog.service";
+import { getBrandConfigOrDefault, getPublicPageOrDefault } from "@/services/catalog.service";
 
 import { Logo } from "./logo";
+
+async function BrandLogo() {
+  const brand = await getBrandConfigOrDefault();
+  return <Logo brandName={brand.brandName} logoUrl={brand.brandLogoUrl} />;
+}
 
 export function PublicHeader({ className }: { className?: string }) {
   return (
     <header className={cn("flex items-center justify-between py-4", className)}>
-      <Logo />
+      <Suspense fallback={<Logo />}>
+        <BrandLogo />
+      </Suspense>
       <div className="flex items-center gap-1">
         <Suspense>
           <ShopLink />

@@ -7,7 +7,7 @@ import { vi } from "vitest";
 export type Result = { data?: unknown; error?: unknown; count?: number };
 export type Query = {
   table: string;
-  op: "select" | "insert" | "update" | "delete";
+  op: "select" | "insert" | "update" | "upsert" | "delete";
   payload?: unknown;
   filters: Record<string, unknown>;
 };
@@ -32,6 +32,7 @@ export function createFakeClient(resolve: (q: Query) => Result) {
       gte: chain,
       insert: (payload: unknown) => ((q.op = "insert"), (q.payload = payload), builder),
       update: (payload: unknown) => ((q.op = "update"), (q.payload = payload), builder),
+      upsert: (payload: unknown) => ((q.op = "upsert"), (q.payload = payload), builder),
       delete: () => ((q.op = "delete"), builder),
       eq: (column: string, value: unknown) => ((q.filters[column] = value), builder),
       single: async () => run(q),

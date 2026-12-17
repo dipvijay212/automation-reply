@@ -16,7 +16,11 @@ import { getPublicEnv } from "@/lib/env/client";
 import { CONNECTION_STATES } from "@/lib/instagram/connection-state";
 import { formatDateTime } from "@/lib/utils/format";
 import { getAutomationScope } from "@/services/instagram-media.service";
-import { getInstagramConnection, getInstagramWorkflow } from "@/services/instagram.service";
+import {
+  getInstagramConnection,
+  getInstagramDiagnostics,
+  getInstagramWorkflow,
+} from "@/services/instagram.service";
 
 export const metadata: Metadata = { title: "Instagram" };
 
@@ -88,8 +92,11 @@ export default async function InstagramPage({ searchParams }: PageProps<"/admin/
   const result = Object.hasOwn(RESULTS, resultKey) ? RESULTS[resultKey] : undefined;
   const code = first(params.code);
   const { state, usable, account } = await getInstagramConnection();
-  const workflow = account ? await getInstagramWorkflow(account.id) : null;
-  const { switchedOn } = await getAutomationScope();
+  const [workflow, diagnostics, { switchedOn }] = await Promise.all([
+    account ? getInstagramWorkflow(account.id) : null,
+    account ? getInstagramDiagnostics(account.id) : null,
+    getAutomationScope(),
+  ]);
   const status = CONNECTION_STATES[state];
   const realComment = workflow?.comments.some((c) =>
     ["received", "queued", "processed"].includes(c.status),
@@ -109,7 +116,12 @@ export default async function InstagramPage({ searchParams }: PageProps<"/admin/
           {code && /^\d{1,9}$/.test(code) ? ` Meta error code ${code}.` : null}
         </Alert>
       ) : null}
-      <ConnectionSection state={state} account={account} usable={usable} />
+      <ConnectionSection
+        state={state}
+        account={account}
+        usable={usable}
+        diagnostics={diagnostics}
+      />
 
       {workflow?.sentReply ? null : (
         <Alert tone="warning" title="Meta may block step 5">

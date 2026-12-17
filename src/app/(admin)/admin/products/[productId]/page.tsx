@@ -10,6 +10,7 @@ import { PriceSummary } from "@/components/products/price-summary";
 import { ProductActionButtons } from "@/components/products/product-actions";
 import { ProductThumbnail } from "@/components/products/product-results";
 import { ProductStatusBadges, visibilitySummary } from "@/components/products/product-status";
+import { WhatsappShareSection } from "@/components/products/whatsapp-share-section";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import { AUTOMATION_TRIGGER_LABELS } from "@/lib/constants/domain";
 import { routes } from "@/lib/constants/routes";
 import { formatDate, formatNumber } from "@/lib/utils/format";
 import { getProductDetail } from "@/services/products.service";
+import { getAdminSettings } from "@/services/settings.service";
 
 export const metadata: Metadata = { title: "Product" };
 
@@ -37,9 +39,9 @@ export default async function ProductDetailsPage({
 }: PageProps<"/admin/products/[productId]">) {
   await requireAdmin();
   const { productId } = await params;
-  const detail = await getProductDetail(productId);
+  const [detail, settings] = await Promise.all([getProductDetail(productId), getAdminSettings()]);
   if (!detail) notFound();
-  const { product, image, links, automations, clickCount } = detail;
+  const { product, image, links, automations, clickCount, priceVerificationIntervalDays } = detail;
   const enabledAutomations = automations.filter((a) => a.is_enabled).length;
 
   return (
@@ -89,6 +91,7 @@ export default async function ProductDetailsPage({
               price={product.display_price}
               mrp={product.original_price}
               verifiedAt={product.price_last_verified_at}
+              staleAfterDays={priceVerificationIntervalDays}
             />
             <p className="mt-3 text-xs text-muted">
               Entered manually from the retailer&apos;s site, not a live price. Retailer prices
@@ -142,6 +145,19 @@ export default async function ProductDetailsPage({
             }
           >
             <ProductLinksTable links={links} />
+          </PageSection>
+
+          <PageSection
+            title="WhatsApp manual sharing"
+            description="Generate promotional copy with an approved affiliate link and disclosure, then copy or open WhatsApp manually."
+          >
+            <WhatsappShareSection
+              product={product}
+              productId={product.id}
+              links={links}
+              disclosure={settings.defaultAffiliateDisclosure}
+              channelUrl={settings.whatsappChannelUrl}
+            />
           </PageSection>
 
           <PageSection

@@ -34,6 +34,36 @@ export type PublicPage = {
   countsClicks: boolean;
 };
 
+export type BrandConfig = { brandName: string; brandLogoUrl: string; tagline: string };
+
+export async function getBrandConfig(): Promise<BrandConfig> {
+  "use cache";
+  cacheTag(CATALOG_TAG);
+  cacheLife(CACHE_LIFE);
+
+  const { data, error } = await createPublicClient().rpc("get_brand_config");
+  if (error) throw new Error(`Failed to load brand config: ${error.message}`);
+  const row = data[0];
+  return {
+    brandName: row?.brand_name || "DealKhoj",
+    brandLogoUrl: row?.brand_logo_url || "",
+    tagline: row?.tagline || "Discover More. Spend Less.",
+  };
+}
+
+export async function getBrandConfigOrDefault(): Promise<BrandConfig> {
+  await connection();
+  try {
+    return await getBrandConfig();
+  } catch {
+    return {
+      brandName: "DealKhoj",
+      brandLogoUrl: "",
+      tagline: "Discover More. Spend Less.",
+    };
+  }
+}
+
 export async function getPublicPage(): Promise<PublicPage> {
   "use cache";
   cacheTag(CATALOG_TAG);

@@ -1,8 +1,9 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { sanitizeEventPayload } from "@/lib/utils/privacy";
 import { WEBHOOK_PAGE_SIZE, type WebhookListParams } from "@/lib/validations/webhook-events";
-import type { Tables } from "@/types/database";
+import type { Json, Tables } from "@/types/database";
 
 /** Events stored by the instagram-webhook Edge Function. Read-only here (RLS). */
 export type WebhookEventItem = Pick<
@@ -49,7 +50,10 @@ export async function listWebhookEvents(params: WebhookListParams): Promise<Webh
   if (error) throw new Error("Could not load the webhook events.", { cause: error });
   const total = count ?? 0;
   return {
-    rows: data,
+    rows: data.map((row) => ({
+      ...row,
+      payload: sanitizeEventPayload(row.payload) as NonNullable<Json>,
+    })),
     total,
     page: params.page,
     pageCount: Math.max(1, Math.ceil(total / WEBHOOK_PAGE_SIZE)),

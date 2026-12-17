@@ -9,19 +9,28 @@ import type { Tables } from "@/types/database";
 
 import { DEFAULT_PRIVATE_REPLY, DEFAULT_PUBLIC_REPLY } from "./template";
 
-export const newAutomation = (reel?: {
-  id: string;
-  product_id: string | null;
-}): AutomationFormState => ({
+export const newAutomation = (
+  reel?: {
+    id: string;
+    product_id: string | null;
+  },
+  defaults?: {
+    keywords?: string[];
+    privateReplyTemplate?: string;
+  },
+): AutomationFormState => ({
   name: "",
   reelId: reel?.id ?? "",
   productId: reel?.product_id ?? "",
   affiliateLinkId: "",
-  keywords: "LINK",
+  keywords:
+    defaults?.keywords && defaults.keywords.length > 0
+      ? defaults.keywords.map((k) => k.toUpperCase()).join(", ")
+      : "LINK",
   matchMode: "contains_word",
   publicReplyEnabled: false,
   publicReplyTemplate: DEFAULT_PUBLIC_REPLY,
-  privateReplyTemplate: DEFAULT_PRIVATE_REPLY,
+  privateReplyTemplate: defaults?.privateReplyTemplate || DEFAULT_PRIVATE_REPLY,
   isActive: false,
 });
 

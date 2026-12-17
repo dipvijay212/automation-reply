@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { routes } from "@/lib/constants/routes";
 import { siteConfig } from "@/lib/constants/site";
 import { cn } from "@/lib/utils/cn";
+import { getBrandConfigOrDefault } from "@/services/catalog.service";
 
 import { ContactDetails } from "./contact-details";
 
@@ -12,12 +14,20 @@ const links = [
   { href: routes.dataDeletion, label: "Data deletion" },
 ];
 
+async function BrandName() {
+  const { brandName } = await getBrandConfigOrDefault();
+  return <>{brandName}</>;
+}
+
 export function PublicFooter({ className }: { className?: string }) {
   return (
     <footer className={cn("space-y-3 py-8 text-center text-xs text-muted", className)}>
       <p>
-        {siteConfig.name} may earn a commission from qualifying purchases made through links on this
-        site, at no extra cost to you.
+        <Suspense fallback={siteConfig.name}>
+          <BrandName />
+        </Suspense>{" "}
+        may earn a commission from qualifying purchases made through links on this site, at no extra
+        cost to you.
       </p>
       <p>
         Contact: <ContactDetails />

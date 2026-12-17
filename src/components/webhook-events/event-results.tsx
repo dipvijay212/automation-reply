@@ -175,7 +175,7 @@ export function EventResults({
         open={open !== null}
         onClose={() => setOpen(null)}
         title="Webhook event"
-        description="Everything that was stored. Contains customer data."
+        description="Sanitized event details (customer identifiers and secrets are masked)."
         size="lg"
       >
         {open ? (

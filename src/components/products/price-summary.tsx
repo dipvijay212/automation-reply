@@ -15,12 +15,14 @@ export function PriceSummary({
   price,
   mrp,
   verifiedAt,
+  staleAfterDays = PRICE_STALE_AFTER_DAYS,
   compact = false,
   className,
 }: {
   price: number | null;
   mrp: number | null;
   verifiedAt: string | null;
+  staleAfterDays?: number;
   compact?: boolean;
   className?: string;
 }) {
@@ -28,7 +30,7 @@ export function PriceSummary({
     return <p className={cn("text-sm text-muted", className)}>No price set</p>;
   }
   const days = daysSinceVerified(verifiedAt);
-  const stale = days === null || days > PRICE_STALE_AFTER_DAYS;
+  const stale = days === null || days > staleAfterDays;
 
   return (
     <div className={cn("flex flex-col gap-0.5", className)}>

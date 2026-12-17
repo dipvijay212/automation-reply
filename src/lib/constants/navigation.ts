@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Link2,
   MessageSquare,
+  ScrollText,
   Settings,
   ShoppingBag,
   Webhook,
@@ -86,6 +87,7 @@ export const adminNavigation: NavSection[] = [
     items: [
       { title: "Settings", href: routes.admin.settings, icon: Settings },
       { title: "System Health", href: routes.admin.systemHealth, icon: Activity },
+      { title: "Audit Logs", href: routes.admin.auditLogs, icon: ScrollText },
     ],
   },
 ];

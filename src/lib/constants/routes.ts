@@ -37,6 +37,7 @@ export const routes = {
     earnings: "/admin/earnings",
     settings: "/admin/settings",
     systemHealth: "/admin/system-health",
+    auditLogs: "/admin/audit-logs",
   },
 
   api: {
@@ -44,6 +45,8 @@ export const routes = {
     shopEvents: "/api/shop-events",
     instagramWebhook: "/api/webhooks/instagram",
     productImagesCleanup: "/api/cron/product-images-cleanup",
+    exportProducts: "/api/admin/export/products",
+    exportAnalytics: "/api/admin/export/analytics",
   },
 } as const;
 

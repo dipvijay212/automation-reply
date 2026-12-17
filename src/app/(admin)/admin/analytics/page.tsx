@@ -1,4 +1,4 @@
-import { CircleSlash, MessageCircleCheck, MousePointerClick, Send } from "lucide-react";
+import { CircleSlash, Download, MessageCircleCheck, MousePointerClick, Send } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -17,7 +17,8 @@ import { TopProducts, TopReels } from "@/components/analytics/top-lists";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { PageContainer } from "@/components/layout/page-container";
 import { Alert } from "@/components/ui/alert";
-import { parseDateRange, type DateRange } from "@/lib/analytics/date-range";
+import { buttonVariants } from "@/components/ui/button";
+import { parseDateRange, rangeHref, type DateRange } from "@/lib/analytics/date-range";
 import { requireAdmin } from "@/lib/auth/dal";
 import { routes } from "@/lib/constants/routes";
 import { todayIst } from "@/lib/products/price-verification";
@@ -46,6 +47,18 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
     <PageContainer
       title="Analytics"
       description="Comments, automated replies and clicks on the public product page."
+      actions={
+        <a
+          href={rangeHref(routes.api.exportAnalytics, range, {
+            sort: analyticsQuery(params).sort,
+          })}
+          download
+          className={buttonVariants({ variant: "secondary", size: "sm" })}
+        >
+          <Download className="size-4" aria-hidden />
+          Export CSV
+        </a>
+      }
     >
       <DateRangeFilter
         path={routes.admin.analytics}

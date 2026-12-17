@@ -628,6 +628,7 @@ export type Database = {
           instagram_account_id: string;
           last_error: string | null;
           lease_expires_at: string | null;
+          matched_keyword: string | null;
           max_attempts: number;
           message_type: string;
           meta_message_id: string | null;
@@ -658,6 +659,7 @@ export type Database = {
           instagram_account_id: string;
           last_error?: string | null;
           lease_expires_at?: string | null;
+          matched_keyword?: string | null;
           max_attempts?: number;
           message_type: string;
           meta_message_id?: string | null;
@@ -687,6 +689,7 @@ export type Database = {
           instagram_account_id?: string;
           last_error?: string | null;
           lease_expires_at?: string | null;
+          matched_keyword?: string | null;
           max_attempts?: number;
           message_type?: string;
           meta_message_id?: string | null;
@@ -1116,6 +1119,64 @@ export type Database = {
         Returns: undefined;
       };
       review_message: { Args: { p_id: string; p_outcome: string }; Returns: undefined };
+      retry_failed_message: { Args: { p_id: string }; Returns: undefined };
+      record_admin_audit: {
+        Args: {
+          p_action: string;
+          p_new_data?: Json;
+          p_old_data?: Json;
+          p_record_id?: string;
+          p_table_name?: string;
+        };
+        Returns: undefined;
+      };
+      get_brand_config: {
+        Args: never;
+        Returns: { brand_logo_url: string; brand_name: string; tagline: string }[];
+      };
+      get_retention_preview: {
+        Args: never;
+        Returns: {
+          audit_retention_days: number;
+          expired_audit_logs: number;
+          expired_message_jobs: number;
+          expired_message_logs: number;
+          expired_webhook_events: number;
+          messages_retention_days: number;
+          webhooks_retention_days: number;
+        }[];
+      };
+      purge_expired_event_data: {
+        Args: never;
+        Returns: {
+          audit_logs_deleted: number;
+          message_jobs_deleted: number;
+          message_logs_deleted: number;
+          webhook_events_deleted: number;
+        }[];
+      };
+      get_system_health_details: {
+        Args: never;
+        Returns: {
+          cron_available: boolean;
+          cron_jobs: Json;
+          failed_jobs: number;
+          failed_jobs_24h: number;
+          last_api_error: string | null;
+          last_api_error_at: string | null;
+          last_rate_limit_at: string | null;
+          last_rate_limit_error: string | null;
+          last_successful_webhook_at: string | null;
+          last_webhook_at: string | null;
+          last_worker_success_at: string | null;
+          pending_jobs: number;
+          processing_jobs: number;
+          recent_webhook_failures_24h: number;
+          stuck_events: number;
+          stuck_jobs: number;
+          uncertain_jobs: number;
+        }[];
+      };
       begin_message_send: { Args: { p_attempt: number; p_id: string }; Returns: boolean };
       finish_message: {
         Args: {
@@ -1166,6 +1227,7 @@ export type Database = {
           instagram_account_id: string;
           last_error: string | null;
           lease_expires_at: string | null;
+          matched_keyword: string | null;
           max_attempts: number;
           message_type: string;
           meta_message_id: string | null;

@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -26,10 +26,20 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
       title="Products"
       description="Affiliate products and deals. Prices are entered manually and show when they were last checked."
       actions={
-        <Link href={routes.admin.productNew} className={buttonVariants()}>
-          <Plus className="size-4" aria-hidden />
-          Add product
-        </Link>
+        <>
+          <a
+            href={routes.api.exportProducts}
+            download
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            <Download className="size-4" aria-hidden />
+            Export CSV
+          </a>
+          <Link href={routes.admin.productNew} className={buttonVariants()}>
+            <Plus className="size-4" aria-hidden />
+            Add product
+          </Link>
+        </>
       }
     >
       <ProductListToolbar params={params} categories={categories} />
