@@ -36,7 +36,7 @@ export function SeriesSection({
 /** The same colours for the same numbers everywhere. */
 export const COMMENT_SERIES: Series[] = [
   { key: "commentsReceived", name: "Received", color: "var(--brand)" },
-  { key: "commentsMatched", name: "Matched", color: "var(--accent)" },
+  { key: "commentsMatched", name: "Matched", color: "var(--accent-strong)" },
 ];
 export const ACCEPTED_SERIES: Series[] = [
   { key: "repliesAccepted", name: "Accepted by Meta", color: "var(--brand)" },

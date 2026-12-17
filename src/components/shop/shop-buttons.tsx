@@ -7,14 +7,15 @@ import type { PublishedProduct } from "@/lib/validations/shop";
 
 /**
  * Plain links to the retailer. `href` is the affiliate URL exactly as stored:
- * no redirect, no added parameters, no click tracking. The referrer is left on
- * purpose (no `noreferrer`): Amazon forbids hiding the site a click came from.
+ * no redirect and no added parameters, also while clicks are counted (see
+ * click-counter). The referrer is left on purpose (no `noreferrer`): Amazon
+ * forbids hiding the site a click came from.
  */
 export function ShopButtons({
   product,
   size = "md",
 }: {
-  product: Pick<PublishedProduct, "name" | "links">;
+  product: Pick<PublishedProduct, "name" | "product_code" | "links">;
   size?: "md" | "lg";
 }) {
   if (product.links.length === 0) {
@@ -30,6 +31,7 @@ export function ShopButtons({
             href={url}
             target="_blank"
             rel="sponsored nofollow noopener"
+            data-shop-code={product.product_code}
             aria-label={`Shop on ${label}: ${product.name} (affiliate link, opens in a new tab)`}
             className={cn(
               buttonVariants({ variant: retailer === "amazon" ? "accent" : "primary", size }),

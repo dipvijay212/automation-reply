@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { AffiliateDisclosure } from "@/components/shop/affiliate-disclosure";
+import { ClickCounter } from "@/components/shop/click-counter";
 import { ProductGrid } from "@/components/shop/product-grid";
 import { ShopFilters } from "@/components/shop/shop-filters";
 import { ProductGridSkeleton } from "@/components/shop/shop-skeleton";
@@ -56,7 +57,10 @@ export default function ShopPage({ searchParams }: PageProps<"/shop">) {
 
 async function Shop({ searchParams }: Pick<PageProps<"/shop">, "searchParams">) {
   const params = shopParamsSchema.parse(await searchParams);
-  const [{ enabled }, filters] = await Promise.all([getPublicPage(), getPublishedFilters()]);
+  const [{ enabled, countsClicks }, filters] = await Promise.all([
+    getPublicPage(),
+    getPublishedFilters(),
+  ]);
   if (!enabled) notFound();
 
   return (
@@ -70,6 +74,7 @@ async function Shop({ searchParams }: Pick<PageProps<"/shop">, "searchParams">) 
       <Suspense key={shopHref(params)} fallback={<ProductGridSkeleton />}>
         <Results params={params} />
       </Suspense>
+      {countsClicks ? <ClickCounter /> : null}
     </>
   );
 }

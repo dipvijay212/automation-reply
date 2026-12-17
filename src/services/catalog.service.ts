@@ -27,7 +27,12 @@ export const CATALOG_TAG = "catalog";
  */
 const CACHE_LIFE = { stale: 60, revalidate: 60, expire: 300 };
 
-export type PublicPage = { enabled: boolean; contactEmail: string | null };
+export type PublicPage = {
+  enabled: boolean;
+  contactEmail: string | null;
+  /** Views and shopping clicks are counted, and the privacy policy says so. */
+  countsClicks: boolean;
+};
 
 export async function getPublicPage(): Promise<PublicPage> {
   "use cache";
@@ -36,7 +41,11 @@ export async function getPublicPage(): Promise<PublicPage> {
 
   const { data, error } = await createPublicClient().rpc("get_public_page");
   if (error) throw new Error(`Failed to load the page settings: ${error.message}`);
-  return { enabled: data[0]?.enabled === true, contactEmail: data[0]?.contact_email ?? null };
+  return {
+    enabled: data[0]?.enabled === true,
+    contactEmail: data[0]?.contact_email ?? null,
+    countsClicks: data[0]?.clicks_enabled === true,
+  };
 }
 
 /** For the header, footer and legal pages, which must work without the database. */
@@ -46,7 +55,8 @@ export async function getPublicPageOrDefault(): Promise<PublicPage> {
     return await getPublicPage();
   } catch (error) {
     console.error("[catalog] page settings", (error as Error).message);
-    return { enabled: false, contactEmail: null };
+    // Unknown: the privacy policy must not deny counting that may be going on.
+    return { enabled: false, contactEmail: null, countsClicks: true };
   }
 }
 

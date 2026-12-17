@@ -1,6 +1,7 @@
 import { CircleSlash, MessageCircleCheck, MousePointerClick, Send } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { AnalyticsSkeleton } from "@/components/analytics/analytics-skeleton";
@@ -37,6 +38,7 @@ export const metadata: Metadata = { title: "Analytics" };
 
 export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/analytics">) {
   await requireAdmin();
+  await connection(); // The period depends on today's date.
   const query = await searchParams;
   const range = parseDateRange(query);
   const params = analyticsParamsSchema.parse(query);
@@ -122,8 +124,8 @@ async function Report({ range }: { range: DateRange }) {
         />
       </div>
       <Alert title="What these numbers mean">
-        Accepted means that Meta took the message. Meta doesn&apos;t tell us whether it was delivered
-        or read.{" "}
+        Accepted means that Meta took the message. Meta doesn&apos;t tell us whether it was
+        delivered or read.{" "}
         {totals.repliesUncertain > 0
           ? `${formatNumber(totals.repliesUncertain)} private ${totals.repliesUncertain === 1 ? "reply" : "replies"} got no clear answer and ${totals.repliesUncertain === 1 ? "counts" : "count"} as neither accepted nor failed. `
           : ""}
@@ -172,7 +174,9 @@ async function Report({ range }: { range: DateRange }) {
                 }
               : {
                   title: "Clicks are not counted",
-                  description: <>You can switch this on in {settings} if your programs permit it.</>,
+                  description: (
+                    <>You can switch this on in {settings} if your programs permit it.</>
+                  ),
                 }
           }
         />

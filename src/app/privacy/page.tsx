@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { ContactDetails } from "@/components/layout/contact-details";
 import { LegalPage } from "@/components/layout/legal-page";
 import { routes } from "@/lib/constants/routes";
 import { siteConfig } from "@/lib/constants/site";
+import { getPublicPageOrDefault } from "@/services/catalog.service";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -21,11 +23,13 @@ export default function PrivacyPage() {
 
       <h2>Visiting this website</h2>
       <p>
-        You don&apos;t need an account. We don&apos;t set cookies for visitors, use analytics or
-        advertising trackers, or record which shopping links you open. Our hosting providers process
-        technical data such as your IP address and browser type to deliver the site and keep it
-        secure.
+        You don&apos;t need an account. We don&apos;t set cookies for visitors or use advertising
+        trackers. Our hosting providers process technical data such as your IP address and browser
+        type to deliver the site and keep it secure.
       </p>
+      <Suspense>
+        <ClickCounting />
+      </Suspense>
 
       <h2>Shopping links</h2>
       <p>
@@ -61,5 +65,20 @@ export default function PrivacyPage() {
         {siteConfig.name}: <ContactDetails />
       </p>
     </LegalPage>
+  );
+}
+
+/** Follows the admin's switch under Settings. */
+async function ClickCounting() {
+  const { countsClicks } = await getPublicPageOrDefault();
+  return countsClicks ? (
+    <p>
+      We count how often a product page is viewed and how often a shopping link is opened. We keep
+      only totals per product and hour. They contain no IP address, browser details, location or ID,
+      so they can&apos;t be linked to you. If your browser sends Do Not Track or Global Privacy
+      Control, we don&apos;t count you.
+    </p>
+  ) : (
+    <p>We don&apos;t use analytics or record which shopping links you open.</p>
   );
 }

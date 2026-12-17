@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition, type FormEvent } from "react";
+import { useId, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Alert } from "@/components/ui/alert";
@@ -11,20 +11,38 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Switch } from "@/components/ui/switch";
 import { AFFILIATE_NETWORK_LABELS, RETAILER_LABELS, labelFor } from "@/lib/constants/domain";
-import { savePublicPageContactAction, setPublicPageEnabledAction } from "@/lib/public-page/actions";
+import {
+  savePublicPageContactAction,
+  setClicksEnabledAction,
+  setPublicPageEnabledAction,
+} from "@/lib/public-page/actions";
 import { callAction } from "@/lib/utils/call-action";
 import { programKey, type PublicProgram } from "@/lib/validations/shop";
+import type { ActionResult } from "@/types/action";
 
 /** Switches off at once. Switching on asks for a confirmation per program. */
-export function PublicPageSwitch({
+function ProgramSwitch({
   enabled,
   programs,
-  blockedReason,
+  disabled = false,
+  action,
+  label,
+  description,
+  confirmTitle,
+  confirmDescription,
+  children,
 }: {
   enabled: boolean;
   programs: PublicProgram[];
-  /** Why the page can't be switched on yet. */
-  blockedReason?: string;
+  /** It can't be switched on. Switching off always works. */
+  disabled?: boolean;
+  action: (enabled: boolean, confirmedPrograms: string[]) => Promise<ActionResult>;
+  label: string;
+  description: string;
+  confirmTitle: string;
+  confirmDescription: string;
+  /** Below the list of programs. */
+  children?: ReactNode;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -33,7 +51,7 @@ export function PublicPageSwitch({
 
   const change = (next: boolean) =>
     startTransition(async () => {
-      const result = await callAction(() => setPublicPageEnabledAction(next, confirmed));
+      const result = await callAction(() => action(next, confirmed));
       setConfirming(false);
       if (result.ok) toast.success(result.message);
       else toast.error(result.error, { duration: 10_000 });
@@ -44,24 +62,20 @@ export function PublicPageSwitch({
     <>
       <Switch
         checked={enabled}
-        disabled={pending || (!enabled && blockedReason !== undefined)}
+        disabled={pending || (!enabled && disabled)}
         onCheckedChange={(next) => {
           if (!next) return change(false);
           setConfirmed([]);
           setConfirming(true);
         }}
-        label={enabled ? "The public page is on" : "The public page is off"}
-        description={
-          enabled
-            ? "Anyone can open it. Switching off hides every product, link and product image."
-            : (blockedReason ?? "Visitors see “Page not found”.")
-        }
+        label={label}
+        description={description}
       />
       <Modal
         open={confirming}
         onClose={() => setConfirming(false)}
-        title="Switch the public page on?"
-        description="Links from these programs will be public. Tick each one only if its current terms permit promotion on this website."
+        title={confirmTitle}
+        description={confirmDescription}
         footer={
           <>
             <Button variant="secondary" onClick={() => setConfirming(false)} disabled={pending}>
@@ -79,7 +93,7 @@ export function PublicPageSwitch({
       >
         <div className="flex flex-col gap-4">
           <fieldset className="flex flex-col gap-3">
-            <legend className="sr-only">Programs that permit this page</legend>
+            <legend className="sr-only">Programs that permit this</legend>
             {programs.map((program) => {
               const key = programKey(program);
               return (
@@ -104,15 +118,74 @@ export function PublicPageSwitch({
               );
             })}
           </fieldset>
-          {programs.some((program) => program.retailer === "amazon") ? (
-            <Alert tone="warning" title="Amazon prices and images">
-              Amazon limits how other sites may show its prices and product images. Check this too.
-              You can leave a product&apos;s price empty.
-            </Alert>
-          ) : null}
+          {children}
         </div>
       </Modal>
     </>
+  );
+}
+
+export function PublicPageSwitch({
+  enabled,
+  programs,
+  blockedReason,
+}: {
+  enabled: boolean;
+  programs: PublicProgram[];
+  /** Why the page can't be switched on yet. */
+  blockedReason?: string;
+}) {
+  return (
+    <ProgramSwitch
+      enabled={enabled}
+      programs={programs}
+      disabled={blockedReason !== undefined}
+      action={setPublicPageEnabledAction}
+      label={enabled ? "The public page is on" : "The public page is off"}
+      description={
+        enabled
+          ? "Anyone can open it. Switching off hides every product, link and product image."
+          : (blockedReason ?? "Visitors see “Page not found”.")
+      }
+      confirmTitle="Switch the public page on?"
+      confirmDescription="Links from these programs will be public. Tick each one only if its current terms permit promotion on this website."
+    >
+      {programs.some((program) => program.retailer === "amazon") ? (
+        <Alert tone="warning" title="Amazon prices and images">
+          Amazon limits how other sites may show its prices and product images. Check this too. You
+          can leave a product&apos;s price empty.
+        </Alert>
+      ) : null}
+    </ProgramSwitch>
+  );
+}
+
+export function ClickCountingSwitch({
+  enabled,
+  pageEnabled,
+  programs,
+}: {
+  enabled: boolean;
+  pageEnabled: boolean;
+  programs: PublicProgram[];
+}) {
+  return (
+    <ProgramSwitch
+      enabled={enabled}
+      programs={programs}
+      disabled={!pageEnabled}
+      action={setClicksEnabledAction}
+      label={enabled ? "Clicks are counted" : "Clicks are not counted"}
+      description={
+        pageEnabled
+          ? "Totals per product and hour, without any data about the visitor. The links stay unchanged."
+          : enabled
+            ? "Nothing is counted while the public page is off."
+            : "First switch the public page on."
+      }
+      confirmTitle="Count clicks on the public page?"
+      confirmDescription="Tick each program only if its current terms permit counting clicks on its links. The privacy policy will mention it."
+    />
   );
 }
 

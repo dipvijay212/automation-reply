@@ -13,7 +13,11 @@ import { rangeHref, type DateRange } from "@/lib/analytics/date-range";
 import { clickThrough } from "@/lib/analytics/metrics";
 import { routes } from "@/lib/constants/routes";
 import { formatDate, formatNumber, formatPercent } from "@/lib/utils/format";
-import { analyticsQuery, type AnalyticsParams, type ProductSort } from "@/lib/validations/analytics";
+import {
+  analyticsQuery,
+  type AnalyticsParams,
+  type ProductSort,
+} from "@/lib/validations/analytics";
 import type { TopProduct, TopReel } from "@/services/analytics.service";
 import type { Paginated } from "@/types/common";
 
@@ -53,7 +57,12 @@ export function TopReels({ list, range, params }: ListProps<TopReel>) {
       ),
     },
     { id: "matched", header: "Matched", align: "right", cell: (r) => number(r.comments_matched) },
-    { id: "received", header: "Comments", align: "right", cell: (r) => number(r.comments_received) },
+    {
+      id: "received",
+      header: "Comments",
+      align: "right",
+      cell: (r) => number(r.comments_received),
+    },
     {
       id: "replied",
       header: "Accepted replies",
@@ -89,10 +98,7 @@ export function TopReels({ list, range, params }: ListProps<TopReel>) {
         }}
         footer={
           list.total > 0 ? (
-            <Pagination
-              {...list}
-              getPageHref={(page) => href(range, { ...params, reels: page })}
-            />
+            <Pagination {...list} getPageHref={(page) => href(range, { ...params, reels: page })} />
           ) : null
         }
       />
@@ -108,6 +114,18 @@ const SORT_LABELS: Record<ProductSort, string> = {
 export function TopProducts({ list, range, params }: ListProps<TopProduct>) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const replies: DataTableColumn<TopProduct> = {
+    id: "replies",
+    header: "Accepted replies",
+    align: "right",
+    cell: (p) => number(p.replies_accepted),
+  };
+  const clicks: DataTableColumn<TopProduct> = {
+    id: "clicks",
+    header: "Shop clicks",
+    align: "right",
+    cell: (p) => number(p.clicks),
+  };
   const columns: DataTableColumn<TopProduct>[] = [
     {
       id: "product",
@@ -124,12 +142,8 @@ export function TopProducts({ list, range, params }: ListProps<TopProduct>) {
         </div>
       ),
     },
-    {
-      id: "replies",
-      header: "Accepted replies",
-      align: "right",
-      cell: (p) => number(p.replies_accepted),
-    },
+    // The ranked number comes first: phones show only the first columns.
+    ...(params.sort === "clicks" ? [clicks, replies] : [replies, clicks]),
     {
       id: "failed",
       header: "Failed",
@@ -137,7 +151,6 @@ export function TopProducts({ list, range, params }: ListProps<TopProduct>) {
       hideBelow: "sm",
       cell: (p) => number(p.replies_failed),
     },
-    { id: "clicks", header: "Shop clicks", align: "right", cell: (p) => number(p.clicks) },
     {
       id: "ctr",
       header: "Click-through",

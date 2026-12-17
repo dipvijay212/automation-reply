@@ -2,7 +2,7 @@
 
 A single-admin affiliate marketing and Instagram automation system. DealKhoj replaces Linktree (a public link-in-bio page and an optional product page) and Manychat (keyword-triggered replies to Instagram comments and DMs) for our own Instagram account. It uses only the official Meta Instagram APIs.
 
-> **Status: Phase 1, foundation.** This phase covers the project structure, configuration, authentication, the admin shell, shared UI and utilities, webhook verification and Supabase scaffolding. Products, affiliate links and comment-to-DM automations are built; analytics is a placeholder for a later phase.
+> **Status: Phase 1, foundation.** This phase covers the project structure, configuration, authentication, the admin shell, shared UI and utilities, webhook verification and Supabase scaffolding. Products, affiliate links, comment-to-DM automations, the public product page, analytics and earnings are built.
 
 ## Tech stack
 
@@ -100,7 +100,7 @@ Env vars are validated with Zod when first used (see `src/lib/env/`), so `npm ru
 │   │   ├── (admin)/admin/           # Admin area, URLs under /admin/*
 │   │   │   ├── dashboard/  products/  affiliate-links/
 │   │   │   ├── instagram/  reels/  automations/  messages/
-│   │   │   └── analytics/  settings/  system-health/
+│   │   │   └── analytics/  earnings/  settings/  system-health/
 │   │   ├── (public)/                # Link-in-bio home (/) and /data-deletion
 │   │   ├── shop/                    # Public product catalogue (/shop)
 │   │   ├── privacy/  terms/         # Legal pages required by Meta App Review
@@ -112,9 +112,10 @@ Env vars are validated with Zod when first used (see `src/lib/env/`), so `npm ru
 │   │   └── globals.css              # Tailwind v4 + design tokens
 │   ├── components/
 │   │   ├── ui/                      # Primitives: Button, Input, Select, Card, Badge, FormField, ...
-│   │   ├── layout/                  # Admin shell, public shell, nav, placeholders, error view
+│   │   ├── layout/                  # Admin shell, public shell, nav, error view
 │   │   ├── forms/                   # Login, forgot-password and reset-password forms
-│   │   ├── dashboard/               # StatCard, TrendChart (Recharts), HealthStatusList
+│   │   ├── analytics/  earnings/    # Charts (Recharts), date filter, commission forms
+│   │   ├── dashboard/               # StatCard, HealthStatusList
 │   │   ├── products/                # PriceTag, AffiliateNetworkBadge
 │   │   ├── instagram/               # InstagramNotConnected
 │   │   ├── automations/             # KeywordChips, TriggerBadge
@@ -151,7 +152,7 @@ Env vars are validated with Zod when first used (see `src/lib/env/`), so `npm ru
 
 | Page            | URL                      | Status in this phase                                       |
 | --------------- | ------------------------ | ---------------------------------------------------------- |
-| Dashboard       | `/admin/dashboard`       | Layout with empty metric cards (no sample data)            |
+| Dashboard       | `/admin/dashboard`       | Current state, activity by period, setup checklist         |
 | Products        | `/admin/products`        | Working: see Product management                            |
 | Affiliate links | `/admin/affiliate-links` | Working: see Affiliate links                               |
 | Instagram       | `/admin/instagram`       | Working: connect, status, disconnect and the test workflow |
@@ -159,7 +160,8 @@ Env vars are validated with Zod when first used (see `src/lib/env/`), so `npm ru
 | Automations     | `/admin/automations`     | Working: build, activate and reply to comments             |
 | Webhook events  | `/admin/webhook-events`  | Working: read-only list of what Meta delivered             |
 | Messages        | `/admin/messages`        | Working: the send queue, and review of uncertain messages  |
-| Analytics       | `/admin/analytics`       | Placeholder                                                |
+| Analytics       | `/admin/analytics`       | Rates, charts over time, top products and reels            |
+| Earnings        | `/admin/earnings`        | Commissions entered by hand or imported from CSV           |
 | Settings        | `/admin/settings`        | Placeholder                                                |
 | System health   | `/admin/system-health`   | Working: env checks and a live Supabase API check          |
 
@@ -202,6 +204,7 @@ The integration uses only Meta's official **Instagram API with Instagram Login**
 - [docs/instagram-webhook.md](docs/instagram-webhook.md): the webhook, its dashboard setup, statuses and deleting old events.
 - [docs/automations.md](docs/automations.md): keywords, message variables and activation rules.
 - [docs/instagram-sending.md](docs/instagram-sending.md): how a comment becomes a reply, every reason for not replying, the queue, retries and rate limits.
+- [docs/analytics.md](docs/analytics.md): what every number means, counting shop clicks, and earnings.
 - [docs/supabase-limits.md](docs/supabase-limits.md): what the free tier limits, project pausing and why there is no uptime guarantee.
 
 | Edge Function              | Called by            | Does                                                 |
@@ -344,6 +347,7 @@ The schema is defined in versioned SQL files under `supabase/migrations/`. They 
 | `20261226…_instagram_sending`         | Sending, unclear outcomes, retries, rate limits, request metadata                     |
 | `20261227…_durable_message_queue`     | Job fields and statuses, leases, review, scheduled jobs, call counts                  |
 | `20261228…_public_page`               | Switch and contact address for `/shop`, public search, lookup by product code         |
+| `20261229…_analytics`                 | Reports, hourly counts, shop click counting, commissions. Drops `click_analytics`     |
 
 ### Applying migrations
 
@@ -372,10 +376,10 @@ Open **SQL Editor** in the dashboard and run each file in `supabase/migrations/`
 - **RLS is enabled on every table.** Private tables allow access only when `private.is_admin()` is true, meaning the JWT's user has `profiles.role = 'admin'`.
 - **Anonymous visitors have no table privileges at all** (`revoke all … from anon`). They can only call `get_public_page()`, `get_published_products()`, `get_published_product(code)` and `get_published_filters()`, and read images of published products (see [Product images](#product-images)). While the public page is off, these return no products or images. While it is on, they return active and published products only, with whitelisted columns, and links approved for the public page as `{retailer, network, url}`. Commission rates, original URLs, notes, unapproved links, customer data and logs are never exposed.
 - **Instagram access tokens** are encrypted in Supabase Vault. `private.instagram_tokens` holds only a reference, and only service-role functions can read the token, so it can't reach the browser, even the admin's. The admin can read `instagram_accounts` but not change it.
-- **Customer data** (`webhook_events`, `message_queue`, `message_logs`, `click_analytics`): only the service role (Edge Functions and server code) can insert. Admins can read and delete, which covers privacy and data-deletion requests. Clicks store no raw IP addresses or user agents.
-- **Audit trail**: inserts, updates and deletes on profiles, products, links, Instagram accounts, automations and settings are recorded in `audit_logs` by a trigger. Admins can read the trail but nobody can edit it through the API.
+- **Customer data** (`webhook_events`, `message_queue`, `message_logs`): only the service role (Edge Functions and server code) can insert. Admins can read and delete, which covers privacy and data-deletion requests. Analytics keeps only hourly totals, without anything about a visitor (`analytics_counts`).
+- **Audit trail**: inserts, updates and deletes on profiles, products, links, Instagram accounts, automations, commissions and settings are recorded in `audit_logs` by a trigger. Admins can read the trail but nobody can edit it through the API.
 - **Constraints enforce integrity.** A few examples:
-  - Composite foreign keys guarantee an automation's (or click's) affiliate link belongs to the same product.
+  - Composite foreign keys guarantee an automation's affiliate link belongs to the same product.
   - Automation keywords are normalised and de-duplicated by a trigger.
   - A unique `idempotency_key` on `message_queue` prevents duplicate replies.
 - **`SUPABASE_SECRET_KEY`** is used only in `src/lib/supabase/admin.ts` (server-only) and in Edge Functions.
@@ -519,7 +523,7 @@ The admin then confirms, for each affiliate program whose links would be shown, 
 
 **What is shown:** products that are active, published and not archived, newest first. A product without an approved link is listed without a button. If a retailer has several approved links, the button uses a verified one first, then the newest.
 
-**Links** go straight to the affiliate URL exactly as it was pasted: no redirect, no added parameters, no click tracking. They are marked `rel="sponsored nofollow noopener"`. Don't add `noreferrer`: Amazon forbids hiding the site a click came from.
+**Links** go straight to the affiliate URL exactly as it was pasted: no redirect and no added parameters. Clicks are counted only if you switch that on, and the links stay the same ([how](docs/analytics.md#counting-shop-clicks)). They are marked `rel="sponsored nofollow noopener"`. Don't add `noreferrer`: Amazon forbids hiding the site a click came from.
 
 ## Design system
 

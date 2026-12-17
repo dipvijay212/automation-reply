@@ -34,7 +34,7 @@ export function RankingChart({
           <YAxis
             type="category"
             dataKey="id"
-            width={Math.min(132, 24 + longest * 7)}
+            width={Math.min(148, 24 + longest * 8)}
             interval={0}
             tickLine={false}
             axisLine={{ stroke: "var(--border-strong)" }}

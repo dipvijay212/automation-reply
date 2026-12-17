@@ -28,7 +28,7 @@ export function StatCard({
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-medium text-muted">{label}</p>
         {Icon ? (
-          <span className="flex size-9 items-center justify-center rounded-lg bg-brand-soft text-brand">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand max-sm:hidden">
             <Icon className="size-[18px]" aria-hidden />
           </span>
         ) : null}

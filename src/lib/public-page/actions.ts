@@ -19,6 +19,17 @@ export async function setPublicPageEnabledAction(
   return result;
 }
 
+export async function setClicksEnabledAction(
+  enabled: boolean,
+  confirmedPrograms: string[],
+): Promise<ActionResult> {
+  await requireAdmin();
+  const confirmed = z.array(z.string()).safeParse(confirmedPrograms);
+  const result = await service.setClicksEnabled(enabled === true, confirmed.data ?? []);
+  if (result.ok) updateTag(CATALOG_TAG);
+  return result;
+}
+
 export async function savePublicPageContactAction(contactEmail: string): Promise<ActionResult> {
   await requireAdmin();
   const result = await service.savePublicPageContact(contactEmail);

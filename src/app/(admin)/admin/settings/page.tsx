@@ -3,7 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PageContainer, PageSection } from "@/components/layout/page-container";
-import { ContactEmailForm, PublicPageSwitch } from "@/components/settings/public-page-settings";
+import {
+  ClickCountingSwitch,
+  ContactEmailForm,
+  PublicPageSwitch,
+} from "@/components/settings/public-page-settings";
 import { Alert } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth/dal";
@@ -14,7 +18,7 @@ export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   await requireAdmin();
-  const { enabled, contactEmail, publishedProducts, productsWithoutLink, programs } =
+  const { enabled, contactEmail, clicksEnabled, publishedProducts, productsWithoutLink, programs } =
     await getPublicPageSettings();
   const blockedReason =
     programs.length === 0
@@ -54,6 +58,7 @@ export default async function SettingsPage() {
             </Link>
           </Alert>
         ) : null}
+        <ClickCountingSwitch enabled={clicksEnabled} pageEnabled={enabled} programs={programs} />
         <ContactEmailForm contactEmail={contactEmail} />
       </PageSection>
     </PageContainer>

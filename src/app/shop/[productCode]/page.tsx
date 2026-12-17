@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { ProductImage } from "@/components/products/product-image";
 import { AffiliateDisclosure } from "@/components/shop/affiliate-disclosure";
+import { ClickCounter } from "@/components/shop/click-counter";
 import { ShopButtons } from "@/components/shop/shop-buttons";
 import { VerifiedPrice } from "@/components/shop/verified-price";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +15,7 @@ import { routes } from "@/lib/constants/routes";
 import { siteConfig } from "@/lib/constants/site";
 import { productImageUrl } from "@/lib/product-images/config";
 import { parseProductCode, shopHref } from "@/lib/validations/shop";
-import { getPublishedProduct } from "@/services/catalog.service";
+import { getPublicPage, getPublishedProduct } from "@/services/catalog.service";
 
 type Props = PageProps<"/shop/[productCode]">;
 
@@ -66,6 +67,8 @@ export default function ShopProductPage({ params }: Props) {
 async function Product({ params }: Pick<Props, "params">) {
   const product = await loadProduct(params);
   if (!product) notFound();
+  // After `params`: earlier it would run at build time, without a database.
+  const { countsClicks } = await getPublicPage();
 
   return (
     <>
@@ -116,6 +119,9 @@ async function Product({ params }: Pick<Props, "params">) {
           ) : null}
         </div>
       </article>
+      {countsClicks && product.links.length > 0 ? (
+        <ClickCounter productCode={product.product_code} />
+      ) : null}
     </>
   );
 }

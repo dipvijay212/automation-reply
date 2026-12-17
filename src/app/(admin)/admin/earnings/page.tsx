@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { AnalyticsSkeleton } from "@/components/analytics/analytics-skeleton";
@@ -24,6 +25,7 @@ export const metadata: Metadata = { title: "Earnings" };
 
 export default async function EarningsPage({ searchParams }: PageProps<"/admin/earnings">) {
   await requireAdmin();
+  await connection(); // The period depends on today's date.
   const query = await searchParams;
   const range = parseDateRange(query, "30d");
   const params = earningsParamsSchema.parse(query);

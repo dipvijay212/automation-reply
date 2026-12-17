@@ -27,7 +27,9 @@ export function formatDate(
   options: Intl.DateTimeFormatOptions = { dateStyle: "medium" },
   locale: string = DEFAULT_LOCALE,
 ): string {
-  return new Intl.DateTimeFormat(locale, { timeZone: TIME_ZONE, ...options }).format(new Date(input));
+  return new Intl.DateTimeFormat(locale, { timeZone: TIME_ZONE, ...options }).format(
+    new Date(input),
+  );
 }
 
 export function formatDateTime(input: string | number | Date, locale: string = DEFAULT_LOCALE) {

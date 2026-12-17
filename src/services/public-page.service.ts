@@ -17,6 +17,8 @@ import type { ActionResult } from "@/types/action";
 export type PublicPageSettings = {
   enabled: boolean;
   contactEmail: string;
+  /** The admin's choice. Clicks are counted only while the page is on too. */
+  clicksEnabled: boolean;
   publishedProducts: number;
   productsWithoutLink: number;
   programs: PublicProgram[];
@@ -34,7 +36,11 @@ export async function getPublicPageSettings(): Promise<PublicPageSettings> {
     supabase
       .from("settings")
       .select("key, value")
-      .in("key", [SETTING_KEYS.publicPageEnabled, SETTING_KEYS.publicPageContactEmail]),
+      .in("key", [
+        SETTING_KEYS.publicPageEnabled,
+        SETTING_KEYS.publicPageContactEmail,
+        SETTING_KEYS.clicksEnabled,
+      ]),
     supabase.rpc("public_page_overview"),
   ]);
   const error = settings.error ?? overview.error;
@@ -46,6 +52,7 @@ export async function getPublicPageSettings(): Promise<PublicPageSettings> {
   return {
     enabled: value(SETTING_KEYS.publicPageEnabled) === true,
     contactEmail: typeof email === "string" ? email : "",
+    clicksEnabled: value(SETTING_KEYS.clicksEnabled) === true,
     publishedProducts: row?.published_products ?? 0,
     productsWithoutLink: row?.products_without_link ?? 0,
     programs: z.array(publicProgramSchema).parse(row?.programs ?? []),
@@ -68,25 +75,42 @@ async function saveSetting(key: string, value: string | boolean) {
   return fail("Could not save the setting. Try again.");
 }
 
-/**
- * Switching on needs the admin's confirmation for exactly the programs whose
- * links would be shown now. Switching off never needs anything.
- */
+/** True when the admin confirmed exactly the programs whose links are shown now. */
+async function allConfirmed(confirmedPrograms: string[]): Promise<boolean> {
+  const { programs } = await getPublicPageSettings();
+  return programs.every((program) => confirmedPrograms.includes(programKey(program)));
+}
+
+/** Switching on needs a confirmation per program. Switching off never does. */
 export async function setPublicPageEnabled(
   enabled: boolean,
   confirmedPrograms: string[],
 ): Promise<ActionResult> {
-  if (enabled) {
-    const { programs } = await getPublicPageSettings();
-    if (programs.some((program) => !confirmedPrograms.includes(programKey(program)))) {
-      return fail("Confirm that every listed affiliate program permits this page.");
-    }
+  if (enabled && !(await allConfirmed(confirmedPrograms))) {
+    return fail("Confirm that every listed affiliate program permits this page.");
   }
   return (
     (await saveSetting(SETTING_KEYS.publicPageEnabled, enabled)) ?? {
       ok: true,
       data: undefined,
       message: enabled ? "The public page is on." : "The public page is off.",
+    }
+  );
+}
+
+/** Same rule: every program must permit counting clicks on its links. */
+export async function setClicksEnabled(
+  enabled: boolean,
+  confirmedPrograms: string[],
+): Promise<ActionResult> {
+  if (enabled && !(await allConfirmed(confirmedPrograms))) {
+    return fail("Confirm that every listed affiliate program permits counting clicks.");
+  }
+  return (
+    (await saveSetting(SETTING_KEYS.clicksEnabled, enabled)) ?? {
+      ok: true,
+      data: undefined,
+      message: enabled ? "Click counting is on." : "Click counting is off.",
     }
   );
 }

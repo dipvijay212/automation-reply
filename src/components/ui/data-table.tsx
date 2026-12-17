@@ -95,7 +95,8 @@ export function DataTable<T>({
       ) : null}
 
       <div className="overflow-hidden rounded-xl border bg-surface shadow-xs">
-        <div className="overflow-x-auto">
+        {/* relative: else the visually hidden texts inside widen the page. */}
+        <div className="relative overflow-x-auto">
           <table className="w-full border-collapse text-sm" aria-busy={loading || undefined}>
             <caption className="sr-only">{caption}</caption>
             <thead className="border-b bg-surface-muted/60">

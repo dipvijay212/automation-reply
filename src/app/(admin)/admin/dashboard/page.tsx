@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { AnalyticsSkeleton } from "@/components/analytics/analytics-skeleton";
@@ -48,6 +49,7 @@ export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage({ searchParams }: PageProps<"/admin/dashboard">) {
   await requireAdmin();
+  await connection(); // The period depends on today's date.
   const range = parseDateRange(await searchParams);
   return (
     <PageContainer
@@ -123,7 +125,9 @@ async function Snapshot() {
           value={formatNumber(now.active_automations)}
           icon={Bot}
           hint={
-            now.automations_on ? "Automations are switched on" : "The main switch is off: no replies"
+            now.automations_on
+              ? "Automations are switched on"
+              : "The main switch is off: no replies"
           }
         />
         <StatCard
