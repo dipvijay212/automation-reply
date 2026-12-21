@@ -22,7 +22,7 @@ function useStep() {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const run = (action: () => Promise<ActionResult>) =>
+  const run = <T,>(action: () => Promise<ActionResult<T>>) =>
     startTransition(async () => {
       setError(null);
       const result = await callAction(action);

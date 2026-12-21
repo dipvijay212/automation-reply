@@ -92,7 +92,7 @@ export function requireCron(request: Request, deps: Deps): void {
 export async function requireConnection(deps: Deps): Promise<Connection> {
   const connection = await deps.store.getConnection();
   if (!connection) throw new AppError(409, "Connect the Instagram account first");
-  if (!connection.expiresAt || new Date(connection.expiresAt) <= deps.now()) {
+  if (connection.expiresAt && new Date(connection.expiresAt) <= deps.now()) {
     throw new AppError(409, "The Instagram token has expired. Connect the account again");
   }
   if (connection.health === "token_invalid") {
