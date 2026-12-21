@@ -110,7 +110,7 @@ export function WhatsappShareSection({
           Open WhatsApp
         </a>
 
-        {channelUrl ? (
+        {channelUrl && channelUrl.startsWith("https://") ? (
           <a
             href={channelUrl}
             target="_blank"

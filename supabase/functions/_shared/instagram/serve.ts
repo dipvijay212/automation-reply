@@ -12,6 +12,11 @@ function env(name: string): string {
   return value;
 }
 
+function optionalEnv(name: string): string | null {
+  const value = Deno.env.get(name)?.trim();
+  return value || null;
+}
+
 /** SUPABASE_* values are provided by the platform; the rest are secrets you set. */
 function createDeps(): Deps {
   const supabaseUrl = env("SUPABASE_URL").replace(/\/+$/, "");
@@ -20,23 +25,28 @@ function createDeps(): Deps {
   const version = Deno.env.get("META_GRAPH_API_VERSION")?.trim() || "v27.0";
   if (!/^v\d+\.\d+$/.test(version)) throw new Error("META_GRAPH_API_VERSION must look like v27.0");
 
+  const metaAppId = env("META_APP_ID");
+  const metaAppSecret = env("META_APP_SECRET");
+
   return {
     store: createStore(supabaseUrl, secretKey),
     meta: createMetaClient({
-      appId: env("INSTAGRAM_APP_ID"),
-      appSecret: env("INSTAGRAM_APP_SECRET"),
+      appId: metaAppId,
+      appSecret: metaAppSecret,
+      configId: optionalEnv("META_CONFIGURATION_ID"),
       version,
       fetch,
     }),
     config: {
-      webhookSecrets: [
-        { name: "META_APP_SECRET", value: env("META_APP_SECRET") },
-        { name: "INSTAGRAM_APP_SECRET", value: env("INSTAGRAM_APP_SECRET") },
-      ],
+      webhookSecrets: [{ name: "META_APP_SECRET", value: metaAppSecret }],
       verifyToken: env("META_WEBHOOK_VERIFY_TOKEN"),
       siteUrl: parseSiteUrl(env("SITE_URL")),
-      cronSecret: Deno.env.get("CRON_SECRET")?.trim() || null,
+      cronSecret: optionalEnv("CRON_SECRET"),
       redirectUri: `${supabaseUrl}/functions/v1/instagram-callback`,
+      systemUser: {
+        igAccountId: optionalEnv("INSTAGRAM_ACCOUNT_ID"),
+        accessToken: optionalEnv("INSTAGRAM_ACCESS_TOKEN"),
+      },
     },
     now: () => new Date(),
     background: (work) => {

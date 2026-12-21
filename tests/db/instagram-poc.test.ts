@@ -6,17 +6,20 @@ const ADMIN = "11111111-1111-4111-8111-111111111111";
 const VIEWER = "22222222-2222-4222-8222-222222222222";
 const ACCOUNT = "17841400000000001";
 const TOKEN = "IGAA-0123456789-0123456789";
-const ALL =
-  "{instagram_business_basic,instagram_business_manage_comments,instagram_business_manage_messages}";
+const ALL = "{instagram_basic,instagram_manage_comments,instagram_manage_messages}";
 const hash = (c: string) => c.repeat(64);
 
 let t: Awaited<ReturnType<typeof createTestDatabase>>;
 const service = <T>(sql: string) => t.as("service_role", null, () => t.rows<T>(sql));
 const admin = <T>(sql: string) => t.as("authenticated", ADMIN, () => t.rows<T>(sql));
-const connect = (id = ACCOUNT, permissions = ALL) =>
+const connect = (
+  id = ACCOUNT,
+  permissions = ALL,
+  expiresAtSql = "null::timestamptz",
+) =>
   service(
-    `select public.save_instagram_connection('${id}', 'dealkhoj', 'DealKhoj', null, 'BUSINESS',
-     '${permissions}', '${TOKEN}', now() + interval '60 days')`,
+    `select public.save_instagram_connection('${id}', 'dealkhoj', 'DealKhoj', null, null,
+     '${permissions}', '${TOKEN}', ${expiresAtSql})`,
   );
 let counter = 0;
 async function addEvent(extra: { status?: string; received?: string } = {}) {
@@ -150,7 +153,7 @@ describe("automation switch", () => {
     await admin(`update public.settings set value = 'false' where key = 'automations.enabled'`);
     await connect();
     await expect(enable()).rejects.toThrow(/proof of concept/);
-    await connect(ACCOUNT, "{instagram_business_basic}");
+    await connect(ACCOUNT, "{instagram_basic}");
     await service(`update public.instagram_accounts set webhook_subscribed_at = now()
       where ig_user_id = '${ACCOUNT}'`);
     await expect(enable()).rejects.toThrow(/proof of concept/);

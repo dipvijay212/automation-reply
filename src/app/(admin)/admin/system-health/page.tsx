@@ -21,7 +21,7 @@ export default async function SystemHealthPage() {
   return (
     <PageContainer
       title="System Health"
-      description="Live checks across the database, webhook receiver, message queue, Cron jobs, Instagram token, and rate limits."
+      description="Live checks across the database, webhook receiver, message queue, Cron jobs, Instagram token, Edge Functions, storage usage, and rate limits."
       actions={<RefreshButton label="Re-run checks" />}
     >
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

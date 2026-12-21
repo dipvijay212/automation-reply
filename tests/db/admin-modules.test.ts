@@ -203,6 +203,18 @@ describe("retention purge and system health RPCs", () => {
 
     const [brand] = await asAnon<{ brand_name: string }>("select * from public.get_brand_config()");
     expect(brand?.brand_name).toBe("DealKhoj");
+
+    await expect(asViewer("select * from public.get_storage_health()")).rejects.toThrow(
+      /permission denied/,
+    );
+    const [storage] = await asAdmin<{
+      bucket_files: number;
+      tracked_bytes: number;
+      storage_limit_mb: number;
+    }>("select * from public.get_storage_health()");
+    expect(Number(storage?.storage_limit_mb)).toBe(1000);
+    expect(Number(storage?.bucket_files)).toBeGreaterThanOrEqual(0);
+    expect(Number(storage?.tracked_bytes)).toBeGreaterThanOrEqual(0);
   });
 
   it("enforces settings validation bounds", async () => {

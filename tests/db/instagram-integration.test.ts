@@ -6,8 +6,7 @@ import { createTestDatabase } from "../support/pglite-supabase";
 const ADMIN = "11111111-1111-4111-8111-111111111111";
 const ACCOUNT = "17841400000000001";
 const token = (n: number) => `IGAA-token-number-${n}-0123456789`;
-const ALL =
-  "{instagram_business_basic,instagram_business_manage_comments,instagram_business_manage_messages}";
+const ALL = "{instagram_basic,instagram_manage_comments,instagram_manage_messages}";
 
 type Connection = {
   connection_id: string;
@@ -19,10 +18,10 @@ let t: Awaited<ReturnType<typeof createTestDatabase>>;
 const service = <T>(sql: string) => t.as("service_role", null, () => t.rows<T>(sql));
 const current = async () =>
   (await service<Connection>(`select * from public.get_instagram_connection()`))[0];
-const connect = (n: number, id = ACCOUNT) =>
+const connect = (n: number, id = ACCOUNT, expiresSql = "now() + interval '60 days'") =>
   service(
-    `select public.save_instagram_connection('${id}', 'dealkhoj', 'DealKhoj', null, 'BUSINESS',
-     '${ALL}', '${token(n)}', now() + interval '60 days')`,
+    `select public.save_instagram_connection('${id}', 'dealkhoj', 'DealKhoj', null, null,
+     '${ALL}', '${token(n)}', ${expiresSql})`,
   );
 const account = async () =>
   (
@@ -59,6 +58,14 @@ describe("token storage", () => {
        union all select to_jsonb(i)::text from private.instagram_tokens i`,
     );
     expect(JSON.stringify(elsewhere)).not.toContain("IGAA-token");
+
+    await connect(9, ACCOUNT, "null::timestamptz");
+    expect(
+      await t.rows<{ token_type: string; expires_at: Date | null }>(
+        `select token_type, expires_at from private.instagram_tokens`,
+      ),
+    ).toEqual([{ token_type: "system_user", expires_at: null }]);
+    await connect(2);
   });
 
   it("is out of reach even for the service role, except through the functions", async () => {

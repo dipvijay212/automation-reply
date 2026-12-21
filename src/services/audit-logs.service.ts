@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { postgrestIlikePattern } from "@/lib/utils/postgrest";
 import { sanitizeAuditSnapshot } from "@/lib/utils/privacy";
 import { AUDIT_PAGE_SIZE, type AuditListParams } from "@/lib/validations/audit-logs";
 import type { Json } from "@/types/database";
@@ -28,9 +29,9 @@ export async function listAuditLogs(params: AuditListParams): Promise<AuditLogLi
   if (params.actor) query = query.eq("actor_type", params.actor);
   if (params.action) query = query.eq("action", params.action);
   if (params.q) {
-    const esc = params.q.replace(/[\\%_,()]/g, "\\$&");
+    const pattern = postgrestIlikePattern(params.q);
     query = query.or(
-      `action.ilike.%${esc}%,table_name.ilike.%${esc}%,record_id.ilike.%${esc}%`,
+      `action.ilike.${pattern},table_name.ilike.${pattern},record_id.ilike.${pattern}`,
     );
   }
 

@@ -161,13 +161,13 @@ describe("a matching comment", () => {
     expect(calls.map((c) => c.kind)).toEqual(["comment", "dm", "reply"]);
 
     const [, dm, reply] = calls;
-    expect(dm!.url.href).toBe(`https://graph.instagram.com/v27.0/${IG_ID}/messages`);
+    expect(dm!.url.href).toBe(`https://graph.facebook.com/v27.0/${IG_ID}/messages`);
     expect(dm!.init.headers).toMatchObject({ Authorization: `Bearer ${TOKEN}` });
     expect(JSON.parse(dm!.init.body as string)).toEqual({
       recipient: { comment_id: "c1" },
       message: { text: "Here: https://example.com/go/amazon-earbuds?tag=dev" },
     });
-    expect(reply!.url.href).toBe("https://graph.instagram.com/v27.0/c1/replies");
+    expect(reply!.url.href).toBe("https://graph.facebook.com/v27.0/c1/replies");
     expect(JSON.parse(reply!.init.body as string)).toEqual({
       message: "Thanks! Please check your DM.",
     });

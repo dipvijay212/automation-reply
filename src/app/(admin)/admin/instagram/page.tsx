@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
@@ -12,6 +13,7 @@ import { Alert, type AlertTone } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { requireAdmin } from "@/lib/auth/dal";
+import { routes } from "@/lib/constants/routes";
 import { getPublicEnv } from "@/lib/env/client";
 import { CONNECTION_STATES } from "@/lib/instagram/connection-state";
 import { formatDateTime } from "@/lib/utils/format";
@@ -106,7 +108,7 @@ export default async function InstagramPage({ searchParams }: PageProps<"/admin/
   return (
     <PageContainer
       title="Instagram"
-      description="Connection through Meta's official Instagram API with Instagram Login."
+      description="Connection through Meta's official Instagram API with Unified Login."
       actions={<Badge tone={status.tone}>{status.label}</Badge>}
       width="narrow"
     >
@@ -124,10 +126,10 @@ export default async function InstagramPage({ searchParams }: PageProps<"/admin/
       />
 
       {workflow?.sentReply ? null : (
-        <Alert tone="warning" title="Meta may block step 5">
-          Meta&apos;s webhook documentation asks for Advanced Access to
-          instagram_business_manage_comments and a published (Live) app before it sends comment
-          events. Without them, real comments may never arrive here.
+        <Alert tone="warning" title="Meta may block comment webhooks until App Review">
+          Meta&apos;s Unified Login documentation requires Advanced Access for{" "}
+          <code>instagram_manage_comments</code> and a Live app before sending live public comment
+          events from non-tester accounts.
         </Alert>
       )}
 
@@ -217,13 +219,50 @@ export default async function InstagramPage({ searchParams }: PageProps<"/admin/
       </PageSection>
 
       <PageSection
+        title="Automation logs"
+        description="Latest outbound replies queued or sent for the connected account."
+        actions={
+          <div className="flex gap-3 text-sm">
+            <Link href={routes.admin.webhookEvents} className="text-brand underline">
+              Webhook events
+            </Link>
+            <Link href={routes.admin.messages} className="text-brand underline">
+              All messages
+            </Link>
+          </div>
+        }
+      >
+        {diagnostics?.recentLogs.length ? (
+          <ul className="divide-y text-sm">
+            {diagnostics.recentLogs.map((log) => (
+              <li key={log.id} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                <div className="flex items-center gap-2">
+                  <StatusBadge status={log.status} />
+                  <span className="font-medium">
+                    {log.messageType === "private_reply" ? "Private reply" : "Comment reply"}
+                  </span>
+                  {log.reasonCode ? <span className="text-xs text-muted">({log.reasonCode})</span> : null}
+                </div>
+                <div className="text-xs text-muted">
+                  {log.lastError ? <span className="mr-2 text-danger">{log.lastError}</span> : null}
+                  {formatDateTime(log.createdAt)}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted">No automated replies queued or sent yet.</p>
+        )}
+      </PageSection>
+
+      <PageSection
         title="Addresses for the Meta dashboard"
-        description="Enter them exactly. The steps are in docs/instagram-poc.md and docs/instagram-webhook.md."
+        description="Enter them in App Dashboard under API setup with Unified Login. See docs/instagram-poc.md and docs/instagram-webhook.md."
       >
         <dl className="flex flex-col gap-3 text-sm">
           {[
-            ["OAuth redirect URI", `${functionsUrl}/instagram-callback`],
             ["Webhook callback URL", `${functionsUrl}/instagram-webhook`],
+            ["OAuth redirect URI (if using Unified Login dialog)", `${functionsUrl}/instagram-callback`],
           ].map(([term, url]) => (
             <div key={term}>
               <dt className="text-muted">{term}</dt>

@@ -1,15 +1,16 @@
-// Client for Meta's "Instagram API with Instagram Login".
+// Client for Meta's "Instagram API with Unified Login" via graph.facebook.com.
 //
-// Hosts: www.instagram.com (login), api.instagram.com (code exchange) and
-// graph.instagram.com (everything else). graph.facebook.com belongs to Facebook
-// Login, whose tokens and IDs don't work here: never add it to this file.
+// Hosts: www.facebook.com (OAuth dialog) and graph.facebook.com (API, token
+// inspection, media, comments, subscriptions, private/public replies).
+// Legacy Instagram Login hosts (graph.instagram.com / api.instagram.com) and
+// instagram_business_* scopes are not used.
 //
-// Docs: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login
+// Docs: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-unified-login
 
 export const REQUIRED_PERMISSIONS = [
-  "instagram_business_basic",
-  "instagram_business_manage_comments",
-  "instagram_business_manage_messages",
+  "instagram_basic",
+  "instagram_manage_comments",
+  "instagram_manage_messages",
 ] as const;
 
 export type MetaErrorDetails = {
@@ -34,6 +35,7 @@ export type MediaItem = {
   published_at: string | null;
   is_comment_enabled: boolean | null;
 };
+
 export type MediaPage = {
   items: MediaItem[];
   /** Entries without a usable ID or with a type we don't know. */
@@ -45,12 +47,29 @@ export type MediaPage = {
   retryAfterMinutes: number;
 };
 
+export type MediaCommentItem = {
+  id: string;
+  text: string | null;
+  timestamp: string | null;
+  username: string | null;
+};
+
+export type DebugTokenResult = {
+  isValid: boolean;
+  appId: string | null;
+  tokenType: string | null;
+  expiresAt: string | null;
+  scopes: string[];
+  targetIds: string[];
+};
+
 /** Meta answered with an error. */
 export class MetaApiError extends Error {
   constructor(readonly details: MetaErrorDetails) {
     super(details.message);
   }
 }
+
 /** No usable answer: the request may or may not have taken effect. */
 export class MetaNoAnswerError extends Error {}
 
@@ -58,9 +77,11 @@ type Fetch = typeof fetch;
 type Dict = Record<string, unknown>;
 const isDict = (v: unknown): v is Dict => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** Meta documents some responses as {data: [{...}]} and others flat. */
+/** Meta documents some responses as {data: {...}} or {data: [{...}]} and others flat. */
 function unwrap(body: Dict): Dict {
-  return Array.isArray(body.data) && isDict(body.data[0]) ? body.data[0] : body;
+  if (Array.isArray(body.data) && isDict(body.data[0])) return body.data[0];
+  if (isDict(body.data)) return body.data;
+  return body;
 }
 
 function str(body: Dict, key: string): string {
@@ -79,13 +100,12 @@ function id(body: Dict, key: string): string {
 const optional = (value: unknown) =>
   typeof value === "string" && value !== "" ? value : undefined;
 
-/** Retry-After is seconds or a date. Meta doesn't document it, but it's standard HTTP. */
+/** Retry-After is seconds or a date. */
 function readRetryAfter(value: string | null): number {
   if (!value) return 0;
   const seconds = /^\d+$/.test(value.trim())
     ? Number(value)
     : (Date.parse(value) - Date.now()) / 1000;
-  // A day is the longest window Meta's limits use.
   return seconds > 0 ? Math.min(Math.ceil(seconds / 60), 24 * 60) : 0;
 }
 
@@ -133,7 +153,6 @@ function toMediaItem(m: Dict): MediaItem | null {
     ig_media_id: m.id,
     caption: optional(m.caption)?.slice(0, 2200) ?? null,
     media_type: String(m.media_type),
-    // Not documented for Instagram Login, so fall back to the /reel/ permalink.
     media_product_type: ["AD", "FEED", "STORY", "REELS"].includes(reported)
       ? reported
       : m.media_type === "VIDEO" && permalink && /\.com\/([^/]+\/)?reel\//.test(permalink)
@@ -152,10 +171,11 @@ export type MetaClient = ReturnType<typeof createMetaClient>;
 export function createMetaClient(config: {
   appId: string;
   appSecret: string;
+  configId?: string | null;
   version: string;
   fetch: Fetch;
 }) {
-  const graph = `https://graph.instagram.com/${config.version}`;
+  const graph = `https://graph.facebook.com/${config.version}`;
 
   /** `secrets` are removed from error text: Meta can echo a bad token back. */
   async function request(url: string, init: RequestInit, secrets: string[]) {
@@ -173,7 +193,6 @@ export function createMetaClient(config: {
     }
     if (!isDict(body)) throw new MetaNoAnswerError("Meta's response wasn't an object");
 
-    // Graph errors are {error: {...}}; the login host returns flat error_* keys.
     const error = isDict(body.error) ? body.error : null;
     if (error || !response.ok || "error_message" in body) {
       const source = error ?? body;
@@ -192,8 +211,12 @@ export function createMetaClient(config: {
     }
     return { body, headers: response.headers };
   }
+
   const call = async (url: string, init: RequestInit, secrets: string[]) =>
     (await request(url, init, secrets)).body;
+
+  const getWithToken = (url: string, accessToken: string) =>
+    request(url, { headers: { Authorization: `Bearer ${accessToken}` } }, [accessToken]);
 
   const postJson = (url: string, body: unknown, accessToken: string) =>
     request(
@@ -209,89 +232,88 @@ export function createMetaClient(config: {
   const query = (url: string, params: Record<string, string>) =>
     `${url}?${new URLSearchParams(params)}`;
 
-  const token = (body: Dict) => {
-    const seconds = body.expires_in;
-    if (typeof seconds !== "number" || seconds <= 0) {
-      throw new MetaNoAnswerError('Meta\'s response has no usable "expires_in"');
-    }
-    return { accessToken: str(body, "access_token"), expiresInSeconds: seconds };
-  };
-
   return {
+    /** Unified Login (Facebook Login for Business) OAuth URL. */
     authorizeUrl(redirectUri: string, state: string): string {
-      return query("https://www.instagram.com/oauth/authorize", {
+      if (!config.configId) {
+        throw new Error("Missing secret META_CONFIGURATION_ID");
+      }
+      return query(`https://www.facebook.com/${config.version}/dialog/oauth`, {
         client_id: config.appId,
+        config_id: config.configId,
         redirect_uri: redirectUri,
         response_type: "code",
-        scope: REQUIRED_PERMISSIONS.join(","),
         state,
-        // Show the account chooser instead of silently using a personal login.
-        force_reauth: "true",
-        enable_fb_login: "false",
       });
     },
 
-    /** Code (valid 1 hour, single use) to a 1-hour token. */
+    /** Exchanges a Unified Login authorization code for an access token. */
     async exchangeCode(code: string, redirectUri: string) {
-      const form = new FormData();
-      form.set("client_id", config.appId);
-      form.set("client_secret", config.appSecret);
-      form.set("grant_type", "authorization_code");
-      form.set("redirect_uri", redirectUri);
-      form.set("code", code);
-      const body = unwrap(
-        await call("https://api.instagram.com/oauth/access_token", { method: "POST", body: form }, [
-          config.appSecret,
-          code,
-        ]),
-      );
-      const raw = body.permissions;
-      const permissions = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : [];
+      const url = query(`${graph}/oauth/access_token`, {
+        client_id: config.appId,
+        client_secret: config.appSecret,
+        redirect_uri: redirectUri,
+        code,
+      });
+      const body = await call(url, {}, [config.appSecret, code]);
+      const expiresIn =
+        typeof body.expires_in === "number" && body.expires_in > 0 ? body.expires_in : null;
       return {
         accessToken: str(body, "access_token"),
-        permissions: permissions.map((p) => String(p).trim()).filter(Boolean),
+        expiresInSeconds: expiresIn,
       };
     },
 
-    /** 1-hour token to a 60-day token. */
-    async exchangeForLongLived(accessToken: string) {
-      const url = query("https://graph.instagram.com/access_token", {
-        grant_type: "ig_exchange_token",
-        client_secret: config.appSecret,
-        access_token: accessToken,
+    /** Inspects token validity, granted scopes, and expiry via Graph API /debug_token. */
+    async debugToken(accessToken: string): Promise<DebugTokenResult> {
+      const appToken = `${config.appId}|${config.appSecret}`;
+      const url = query(`${graph}/debug_token`, {
+        input_token: accessToken,
+        access_token: appToken,
       });
-      return token(await call(url, {}, [accessToken, config.appSecret]));
-    },
-
-    /** Only for tokens at least 24 hours old that haven't expired. */
-    async refresh(accessToken: string) {
-      const url = query("https://graph.instagram.com/refresh_access_token", {
-        grant_type: "ig_refresh_token",
-        access_token: accessToken,
-      });
-      return token(await call(url, {}, [accessToken]));
-    },
-
-    async getAccount(accessToken: string) {
-      const url = query(`${graph}/me`, {
-        fields: "user_id,username,name,account_type,profile_picture_url",
-        access_token: accessToken,
-      });
-      const body = unwrap(await call(url, {}, [accessToken]));
+      const body = unwrap(await call(url, {}, [accessToken, appToken, config.appSecret]));
+      const scopes = Array.isArray(body.scopes)
+        ? body.scopes.map((s) => String(s).trim()).filter(Boolean)
+        : [];
+      const targetIds = Array.isArray(body.granular_scopes)
+        ? body.granular_scopes
+            .filter(isDict)
+            .flatMap((g) => (Array.isArray(g.target_ids) ? g.target_ids : []))
+            .map((t) => String(t).trim())
+            .filter((t) => /^\d{1,32}$/.test(t))
+        : [];
+      const expiresAt =
+        typeof body.expires_at === "number" && body.expires_at > 0
+          ? new Date(body.expires_at * 1000).toISOString()
+          : null;
       return {
-        igUserId: id(body, "user_id"),
-        username: str(body, "username"),
-        name: optional(body.name) ?? null,
-        accountType: optional(body.account_type)?.toUpperCase() ?? null,
-        pictureUrl: optional(body.profile_picture_url) ?? null,
+        isValid: body.is_valid === true,
+        appId: optional(body.app_id) ?? null,
+        tokenType: optional(body.type) ?? null,
+        expiresAt,
+        scopes,
+        targetIds: [...new Set(targetIds)],
       };
     },
 
-    /**
-     * One page of the account's own posts, newest first. Meta's reference marks
-     * caption and media_product_type as Facebook Login only, so callers can
-     * leave them out when Meta refuses them.
-     */
+    /** Fetches the connected IG Professional Account profile via graph.facebook.com. */
+    async getAccount(igUserId: string, accessToken: string) {
+      const url = query(`${graph}/${igUserId}`, {
+        fields: "id,username,name,profile_picture_url",
+      });
+      const { body } = await getWithToken(url, accessToken);
+      const data = unwrap(body);
+      return {
+        igUserId: id(data, "id"),
+        username: str(data, "username"),
+        name: optional(data.name) ?? null,
+        // graph.facebook.com IGUser does not expose account_type (#100 nonexisting field).
+        accountType: null as string | null,
+        pictureUrl: optional(data.profile_picture_url) ?? null,
+      };
+    },
+
+    /** One page of the account's own posts and reels, newest first. */
     async getMediaPage(
       igUserId: string,
       accessToken: string,
@@ -304,17 +326,15 @@ export function createMetaClient(config: {
         ].join(","),
         limit: String(options.limit),
         ...(options.after ? { after: options.after } : {}),
-        access_token: accessToken,
       });
-      const { body, headers } = await request(url, {}, [accessToken]);
+      const { body, headers } = await getWithToken(url, accessToken);
       if (!Array.isArray(body.data)) {
         throw new MetaNoAnswerError("Meta's response has no list of posts");
       }
       const items = body.data.map((m) => (isDict(m) ? toMediaItem(m) : null));
       const kept = items.filter((item) => item !== null);
 
-      // Only a missing "next" means the last page. Its address is never opened:
-      // we take the cursor and build our own request.
+      // Never follow an external paging.next URL directly; extract only its cursor.
       const paging = isDict(body.paging) ? body.paging : {};
       const next = optional(paging.next);
       let after: string | null = null;
@@ -328,23 +348,48 @@ export function createMetaClient(config: {
       return { items: kept, skipped: items.length - kept.length, after, ...readUsage(headers) };
     },
 
+    /** Fetches recent comments on a specific media item. */
+    async getMediaComments(
+      igMediaId: string,
+      accessToken: string,
+      limit = 25,
+    ): Promise<MediaCommentItem[]> {
+      const url = query(`${graph}/${igMediaId}/comments`, {
+        fields: "id,text,timestamp,username",
+        limit: String(limit),
+      });
+      const { body } = await getWithToken(url, accessToken);
+      if (!Array.isArray(body.data)) {
+        throw new MetaNoAnswerError("Meta's response has no list of comments");
+      }
+      return body.data
+        .filter(isDict)
+        .filter((c) => typeof c.id === "string" && c.id !== "")
+        .map((c) => ({
+          id: String(c.id),
+          text: optional(c.text) ?? null,
+          timestamp: optional(c.timestamp) ?? null,
+          username: optional(c.username) ?? null,
+        }));
+    },
+
     async subscribe(igUserId: string, fields: readonly string[], accessToken: string) {
       const url = query(`${graph}/${igUserId}/subscribed_apps`, {
         subscribed_fields: fields.join(","),
-        access_token: accessToken,
       });
-      const body = await call(url, { method: "POST" }, [accessToken]);
+      const { body } = await request(
+        url,
+        { method: "POST", headers: { Authorization: `Bearer ${accessToken}` } },
+        [accessToken],
+      );
       if (body.success !== true) {
         throw new MetaNoAnswerError("Meta didn't confirm the subscription");
       }
     },
 
     async getComment(commentId: string, accessToken: string) {
-      const url = query(`${graph}/${commentId}`, {
-        fields: "id,text,timestamp",
-        access_token: accessToken,
-      });
-      const body = await call(url, {}, [accessToken]);
+      const url = query(`${graph}/${commentId}`, { fields: "id,text,timestamp" });
+      const { body } = await getWithToken(url, accessToken);
       return { id: id(body, "id"), timestamp: str(body, "timestamp") };
     },
 

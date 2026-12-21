@@ -26,14 +26,14 @@ Do this after deploying the functions and setting their secrets ([instagram-poc.
 
 ### Part 2: the account
 
-On `/admin/instagram`, connect the account and click **Subscribe**. This calls `POST https://graph.instagram.com/v27.0/<account ID>/subscribed_apps?subscribed_fields=comments,messages`. The page shows it as done only after Meta answers `success: true`. Reconnecting needs a new subscription.
+On `/admin/instagram`, connect the account and click **Subscribe**. This calls `POST https://graph.facebook.com/v27.0/<account ID>/subscribed_apps?subscribed_fields=comments,messages`. The page shows it as done only after Meta answers `success: true`. Reconnecting needs a new subscription.
 
 ### What else Meta requires
 
 - The account is professional and **public**. Private accounts get no comment events.
 - The app is published (**Live**).
 - **Advanced Access** for `comments` and `live_comments`, which needs App Review and Business Verification. Meta's pages disagree on whether your own account is exempt. See [Likely blockers](instagram-poc.md#likely-blockers).
-- The permissions `instagram_business_basic`, `instagram_business_manage_comments` and `instagram_business_manage_messages`.
+- The permissions `instagram_basic`, `instagram_manage_comments` and `instagram_manage_messages`.
 
 ## Fields
 
@@ -55,7 +55,7 @@ Anything else is acknowledged and not stored. To receive another field, add it t
 
 Meta gets its answer before any reply is worked on. The worker then starts in the background. After a disconnect, events are acknowledged and not stored.
 
-**Why two app secrets?** Meta only says "your app's App Secret", and Instagram Login has a second one. The receiver accepts either and records which matched (`signed_with`). Once you've seen real events, you can remove the other from `webhookSecrets` in `serve.ts`.
+**Signature verification:** Incoming webhooks are signed with `META_APP_SECRET` in `X-Hub-Signature-256` and verified in constant time over the raw payload bytes.
 
 **Why `verify_jwt` is off:** Meta can't send a Supabase JWT. This is the only function open for that reason. `instagram-callback`, `refresh-instagram-token` and `health` also skip it and check an OAuth state or cron secret instead. A test fails if another function is added to that list.
 

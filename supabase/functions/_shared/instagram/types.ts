@@ -44,10 +44,10 @@ export type Store = {
     username: string;
     name: string | null;
     pictureUrl: string | null;
-    accountType: string;
+    accountType: string | null;
     permissions: string[];
     accessToken: string;
-    expiresAt: string;
+    expiresAt: string | null;
   }): Promise<void>;
   /** False when the connection was replaced or removed meanwhile. */
   saveToken(connectionId: string, accessToken: string, expiresAt: string): Promise<boolean>;
@@ -161,7 +161,7 @@ export type Deps = {
   store: Store;
   meta: MetaClient;
   config: {
-    /** Both are tried: Meta doesn't say which one signs Instagram Login webhooks. */
+    /** Meta App Secret used to sign webhooks under Unified Login. */
     webhookSecrets: { name: string; value: string }[];
     verifyToken: string;
     /** An origin checked by parseSiteUrl(). */
@@ -169,6 +169,8 @@ export type Deps = {
     /** Null when CRON_SECRET isn't set: scheduled calls are then refused. */
     cronSecret: string | null;
     redirectUri: string;
+    /** Server-side System User credentials for single-account initialization. */
+    systemUser: { igAccountId: string | null; accessToken: string | null };
   };
   now: () => Date;
   /** Keeps working on a promise after the response was sent. */

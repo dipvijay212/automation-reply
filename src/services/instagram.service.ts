@@ -63,11 +63,19 @@ export type InstagramDiagnostics = {
     message: string;
     occurredAt: string | null;
   } | null;
+  recentLogs: {
+    id: string;
+    messageType: string;
+    status: string;
+    reasonCode: string | null;
+    lastError: string | null;
+    createdAt: string;
+  }[];
 };
 
 export async function getInstagramDiagnostics(accountId: string): Promise<InstagramDiagnostics> {
   const supabase = await createClient();
-  const [accountRes, syncRes, webhookRes, logErrorRes] = await Promise.all([
+  const [accountRes, syncRes, webhookRes, logErrorRes, queueRes] = await Promise.all([
     supabase
       .from("instagram_accounts")
       .select("health_error, permission_error, last_checked_at")
@@ -98,9 +106,16 @@ export async function getInstagramDiagnostics(accountId: string): Promise<Instag
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    supabase
+      .from("message_queue")
+      .select("id, message_type, status, reason_code, last_error, created_at")
+      .eq("instagram_account_id", accountId)
+      .order("created_at", { ascending: false })
+      .limit(5),
   ]);
 
-  const err = accountRes.error ?? syncRes.error ?? webhookRes.error ?? logErrorRes.error;
+  const err =
+    accountRes.error ?? syncRes.error ?? webhookRes.error ?? logErrorRes.error ?? queueRes.error;
   if (err) throw new Error("Could not load Instagram diagnostics.", { cause: err });
 
   const candidates: { source: string; message: string; occurredAt: string | null; ts: number }[] =
@@ -165,6 +180,14 @@ export async function getInstagramDiagnostics(accountId: string): Promise<Instag
     lastApiError: topError
       ? { source: topError.source, message: topError.message, occurredAt: topError.occurredAt }
       : null,
+    recentLogs: (queueRes.data ?? []).map((row) => ({
+      id: row.id,
+      messageType: row.message_type,
+      status: row.status,
+      reasonCode: row.reason_code,
+      lastError: row.last_error,
+      createdAt: row.created_at,
+    })),
   };
 }
 

@@ -1,8 +1,8 @@
-# Instagram proof of concept
+# Instagram proof of concept (Meta Unified Login)
 
-Connects one Instagram professional account through Meta's **Instagram API with Instagram Login**, receives a real comment and sends one private reply. Checked against Meta's documentation on 17 December 2026 (Graph API v27.0).
+Connects one Instagram professional account through Meta's **Instagram API with Unified Login** (`graph.facebook.com`), receives a real comment and sends one private reply. Verified against Meta Graph API `v27.0` (`graph.facebook.com`) using a Business Integration System User Access Token.
 
-**Status: not yet run against Meta.** The code is tested with fake responses only. Fill in [Results](#results) when you run it.
+**Read-only Meta checks verified (`debug_token`, profile, media, comments, `subscribed_apps`); live automated messaging & webhook delivery still require deployment to hosted Supabase + App Review.** Fill in [Results](#results) after running live tests.
 
 ## Likely blockers
 
@@ -15,26 +15,21 @@ Connects one Instagram professional account through Meta's **Instagram API with 
 
 | Topic                    | Finding                                                                                                                                                                          |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Account                  | Professional (business or creator) and **public**. No Facebook Page needed                                                                                                       |
-| App                      | Type **Business**. Uses the **Instagram app ID and secret**, not the Meta app ID                                                                                                 |
-| Login                    | `GET https://www.instagram.com/oauth/authorize`. The code lasts 1 hour and works once                                                                                            |
-| Code exchange            | `POST https://api.instagram.com/oauth/access_token`, gives a 1-hour token                                                                                                        |
-| Long-lived token         | `GET https://graph.instagram.com/access_token` (`ig_exchange_token`), lasts 60 days                                                                                              |
-| Refresh                  | `GET https://graph.instagram.com/refresh_access_token` (`ig_refresh_token`). The token must be at least 24 hours old and not expired. After it expires, log in again             |
-| Permissions              | `instagram_business_basic`, `instagram_business_manage_comments`, `instagram_business_manage_messages`. The old `business_*` names ended on 27 January 2025                      |
-| Subscription             | `POST https://graph.instagram.com/v27.0/<IG_ID>/subscribed_apps?subscribed_fields=comments,messages`                                                                             |
-| Private reply            | `POST https://graph.instagram.com/v27.0/<IG_ID>/messages` with `recipient.comment_id`. One per comment, within 7 days. Follow-ups only after the person answers, within 24 hours |
-| Private reply permission | The private replies page lists only basic and manage_comments for Instagram Login. We also request manage_messages, as planned                                                   |
-| App modes                | Development: only people with a role on the app. Live: anyone, but only with approved permissions                                                                                |
+| Account                  | Professional (business or creator) and **public**. Connected to the Meta Business Portfolio / App without legacy Instagram Login                                                  |
+| App                      | Type **Business** with **Instagram API with Unified Login** (`META_APP_ID`, `META_APP_SECRET`, optional `META_CONFIGURATION_ID`)                                                |
+| System User Token        | Generated in Business Portfolio / Unified Login (`EAA...`), verified via `GET https://graph.facebook.com/v27.0/debug_token`, stored encrypted in **Supabase Vault**              |
+| OAuth (optional)         | `GET https://www.facebook.com/v27.0/dialog/oauth` (`config_id`) + `GET https://graph.facebook.com/v27.0/oauth/access_token`                                                      |
+| Token Refresh            | System User tokens do **not** expire on a 60-day schedule (`expires_at: 0` in `/debug_token`). Legacy `ig_refresh_token` is never called; daily Cron verifies validity instead  |
+| Permissions              | `instagram_basic`, `instagram_manage_comments`, `instagram_manage_messages`                                                                                                      |
+| Profile & Media          | `GET https://graph.facebook.com/v27.0/<IG_ID>?fields=id,username,name,profile_picture_url` (`account_type` is omitted on `graph.facebook.com`); `GET .../<IG_ID>/media`         |
+| Comments & Replies       | `GET .../<MEDIA_ID>/comments`; `POST .../<COMMENT_ID>/replies` (public comment reply)                                                                                            |
+| Subscription             | `POST https://graph.facebook.com/v27.0/<IG_ID>/subscribed_apps?subscribed_fields=comments,messages`                                                                              |
+| Private reply            | `POST https://graph.facebook.com/v27.0/<IG_ID>/messages` with `recipient.comment_id`. One per comment, within 7 days. Follow-ups only after reply within 24 hours                |
+| App modes                | Development: only people with a role on the app. Live: anyone, with approved permissions                                                                                         |
 | Standard Access          | Accounts you own or manage and have added to the app                                                                                                                             |
-| Advanced Access          | Accounts you don't own, plus `comments` webhooks according to the webhook page. Needs App Review and Business Verification                                                       |
+| Advanced Access          | Accounts you don't own, plus live `comments` webhooks from external users. Needs App Review and Business Verification                                                            |
 
-`graph.facebook.com`, Page tokens and the Meta app ID belong to **Facebook Login** and are not used anywhere.
-
-**Two things Meta's documentation leaves open:**
-
-- **Which app secret signs webhooks.** It only says "your app's App Secret". The webhook checks both secrets and shows which one matched.
-- **Unified Login.** Meta now [recommends it](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login) for new integrations and releases new features only there. I found no end date for Instagram Login. Its tokens and hosts don't work with Unified Login, so switching later means connecting again and changing `meta.ts`. Decide before building production automation.
+Legacy `graph.instagram.com`, `api.instagram.com`, `instagram_business_*` scopes, and `INSTAGRAM_APP_ID` / `INSTAGRAM_APP_SECRET` are **not** used.
 
 ## Setup
 
@@ -50,12 +45,11 @@ Connects one Instagram professional account through Meta's **Instagram API with 
 At <https://developers.facebook.com/apps>:
 
 1. **Create app**, use case **Other**, type **Business**. Connect your business portfolio if you have one.
-2. In the app, find **Instagram** and click **Set up**. Open **Instagram > API setup with Instagram login**.
-3. Under **Add an Instagram account** (or **App roles > Roles**), add the DealKhoj account and log in. If Instagram sends an invitation, accept it there. Meta's pages don't describe that step.
-4. In **3. Set up Instagram business login**, click **Set up** and enter the **OAuth redirect URI** shown on `/admin/instagram`:
+2. In the app, open **Use cases → Manage messaging and content on Instagram → Customize → API setup with Unified login**.
+3. Connect the Instagram Professional account and generate the Business Integration **System User access token** with `instagram_basic`, `instagram_manage_comments`, and `instagram_manage_messages`.
+4. If also using the Unified Login OAuth dialog (`META_CONFIGURATION_ID`), add the **OAuth redirect URI** shown on `/admin/instagram`:
    `https://<project-ref>.supabase.co/functions/v1/instagram-callback`
-5. Open **Business login settings** and copy the **Instagram app ID** and **Instagram app secret**.
-6. Open **App settings > Basic** and copy the **App secret**.
+5. Open **App settings → Basic** and copy the **App ID** (`META_APP_ID`) and **App secret** (`META_APP_SECRET`). Set `INSTAGRAM_ACCOUNT_ID` and `INSTAGRAM_ACCESS_TOKEN` in `supabase/functions/.env`.
 
 ### 3. Supabase
 

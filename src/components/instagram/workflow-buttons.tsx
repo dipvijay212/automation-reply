@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   checkInstagramAction,
+  connectSystemUserAction,
   runInstagramStepAction,
   sendTestReplyAction,
-  startInstagramLoginAction,
   type InstagramStep,
 } from "@/lib/instagram/actions";
 import { callAction } from "@/lib/utils/call-action";
@@ -43,25 +43,10 @@ function WithError({ error, children }: { error: string | null; children: ReactN
 }
 
 export function ConnectButton({ label }: { label: string }) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { pending, error, run } = useStep();
   return (
     <WithError error={error}>
-      <Button
-        size="sm"
-        loading={pending}
-        onClick={async () => {
-          setPending(true);
-          setError(null);
-          const result = await callAction(startInstagramLoginAction);
-          if (result.ok) {
-            window.location.assign(result.data.url);
-            return;
-          }
-          setError(result.error);
-          setPending(false);
-        }}
-      >
+      <Button size="sm" loading={pending} onClick={() => run(connectSystemUserAction)}>
         {label}
       </Button>
     </WithError>

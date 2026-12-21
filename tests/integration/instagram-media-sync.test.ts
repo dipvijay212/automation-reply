@@ -22,9 +22,9 @@ const connection: Connection = {
   username: "dealkhoj",
   accessToken: TOKEN,
   permissions: [
-    "instagram_business_basic",
-    "instagram_business_manage_comments",
-    "instagram_business_manage_messages",
+    "instagram_basic",
+    "instagram_manage_comments",
+    "instagram_manage_messages",
   ],
   expiresAt: "2027-02-01T00:00:00Z",
   refreshedAt: "2026-12-10T00:00:00Z",
@@ -142,12 +142,12 @@ describe("starting", () => {
 });
 
 describe("paging", () => {
-  it("reads every page, including after an empty one, only from graph.instagram.com", async () => {
+  it("reads every page, including after an empty one, only from graph.facebook.com", async () => {
     replies = [page([media("1"), media("2")], "c1"), page([], "c2"), page([media("3")])];
     expect((await start()).status).toBe(200);
     expect(pages.flat().map((m) => m.ig_media_id)).toEqual(["1", "2", "3"]);
     expect(urls.map((u) => u.origin + u.pathname)).toEqual(
-      Array(3).fill(`https://graph.instagram.com/v27.0/${IG_ID}/media`),
+      Array(3).fill(`https://graph.facebook.com/v27.0/${IG_ID}/media`),
     );
     expect(urls.map((u) => u.searchParams.get("after"))).toEqual([null, "c1", "c2"]);
     expect(result).toMatchObject({ status: "completed", markMissing: true, coversFrom: null });

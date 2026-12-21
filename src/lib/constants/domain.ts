@@ -66,11 +66,11 @@ export function labelFor(labels: Record<string, string>, value: string): string 
   return labels[value] ?? value;
 }
 
-/** Needed by the Instagram workflow. Same list as _shared/instagram/meta.ts. */
+/** Needed by the Instagram workflow (Meta Unified Login). Same list as _shared/instagram/meta.ts. */
 export const INSTAGRAM_PERMISSIONS = [
-  "instagram_business_basic",
-  "instagram_business_manage_comments",
-  "instagram_business_manage_messages",
+  "instagram_basic",
+  "instagram_manage_comments",
+  "instagram_manage_messages",
 ] as const;
 
 // instagram_accounts_account_type_valid
@@ -182,6 +182,7 @@ export const SETTING_KEYS = {
   privateRepliesPerHour: "messages.private_replies_per_hour",
   usagePausePercent: "messages.usage_pause_percent",
   edgeCallsPerMonth: "platform.edge_invocations_per_month",
+  storageLimitMb: "platform.storage_mb",
   webhooksRetentionDays: "webhooks.retention_days",
   messagesRetentionDays: "messages.retention_days",
   auditRetentionDays: "audit.retention_days",

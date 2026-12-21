@@ -114,8 +114,7 @@ export function decideComment(
   if (
     !account?.is_active ||
     account.health === "token_invalid" ||
-    !account.token_expires_at ||
-    new Date(account.token_expires_at) <= now
+    (account.token_expires_at !== null && new Date(account.token_expires_at) <= now)
   ) {
     return ignore("invalid_connection");
   }

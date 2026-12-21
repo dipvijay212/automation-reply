@@ -67,7 +67,7 @@ beforeAll(async () => {
   `);
   await service(
     `select public.save_instagram_connection('17841400000000001', 'dealkhoj', 'DealKhoj', null,
-     'BUSINESS', '{instagram_business_basic}', 'IGAA-token-number-1-0123456789', now() + interval '60 days')`,
+     null, '{instagram_basic}', 'EAA-token-number-1-0123456789', null)`,
   );
   acc = (
     await service<{ id: string }>(`select id from public.instagram_accounts where is_active`)

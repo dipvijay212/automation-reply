@@ -419,6 +419,32 @@ async function edgeFunctionCalls(): Promise<HealthCheck> {
   };
 }
 
+async function storageUsageCheck(): Promise<HealthCheck> {
+  const base = { id: "supabase-storage", label: "Supabase storage usage" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_storage_health");
+  const row = data?.[0];
+  if (error || !row) {
+    return {
+      ...base,
+      state: "warning",
+      detail: "Storage telemetry unavailable (check latest migrations)",
+    };
+  }
+  const bytes = Number(row.tracked_bytes ?? 0);
+  const mb = bytes / (1024 * 1024);
+  const limitMb = Number(row.storage_limit_mb ?? 1000);
+  const pct = limitMb > 0 ? Math.round((mb / limitMb) * 100) : 0;
+  const files = Number(row.bucket_files ?? 0);
+  const pending = Number(row.pending_images ?? 0);
+  const detail = `${mb.toFixed(1)} MB of ${formatNumber(limitMb)} MB (${pct}%) · ${formatNumber(files)} file${files === 1 ? "" : "s"}${
+    pending > 0 ? ` · ${formatNumber(pending)} pending upload${pending === 1 ? "" : "s"}` : ""
+  }`;
+  if (limitMb > 0 && mb >= limitMb) return { ...base, state: "error", detail };
+  if (limitMb > 0 && mb >= limitMb * 0.8) return { ...base, state: "warning", detail };
+  return { ...base, state: "ok", detail };
+}
+
 /** Configuration and live connectivity checks for the admin System Health page. */
 export async function getSystemHealthReport(): Promise<SystemHealthReport> {
   await connection();
@@ -436,11 +462,12 @@ export async function getSystemHealthReport(): Promise<SystemHealthReport> {
     configCheck("cron", "Scheduled jobs secret", ["CRON_SECRET"], false),
   ];
 
-  const [reachability, dbRes, igConn, callsCheck] = await Promise.all([
+  const [reachability, dbRes, igConn, callsCheck, storageCheck] = await Promise.all([
     supabaseReachability(),
     databaseConnectivity(),
     getInstagramConnection().catch(() => ({ state: "disconnected" as const, usable: false, account: null })),
     edgeFunctionCalls(),
+    storageUsageCheck(),
   ]);
 
   const details = dbRes.details;
@@ -456,6 +483,7 @@ export async function getSystemHealthReport(): Promise<SystemHealthReport> {
     workerStatusCheck(details),
     rateLimit.check,
     callsCheck,
+    storageCheck,
     ...configChecks,
   ];
 

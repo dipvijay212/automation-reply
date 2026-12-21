@@ -36,7 +36,8 @@ export function connectionState(account: Account | null, now = new Date()) {
 
 function resolve(account: Account | null, now: Date): InstagramConnectionState {
   if (!account?.is_active) return "disconnected";
-  if (!account.token_expires_at || new Date(account.token_expires_at) <= now) return "expired";
+  // System User tokens have null token_expires_at and do not expire on a schedule.
+  if (account.token_expires_at && new Date(account.token_expires_at) <= now) return "expired";
   if (account.health === "token_invalid") return "revoked";
   if (missingPermissions(account).length > 0) return "missing_permissions";
   if (account.health === "permission_denied" || account.permission_error) {
@@ -94,6 +95,6 @@ export const CONNECTION_STATES: Record<
   expired: {
     label: "Expired",
     tone: "danger",
-    hint: "The access token has expired and can't be extended. Reconnect.",
+    hint: "The access token has expired. Reconnect with a valid token.",
   },
 };

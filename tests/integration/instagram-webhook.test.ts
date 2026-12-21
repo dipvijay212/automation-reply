@@ -34,10 +34,7 @@ beforeEach(() => {
     // Any use of Meta's API here would throw.
     meta: undefined,
     config: {
-      webhookSecrets: [
-        { name: "META_APP_SECRET", value: "meta-secret" },
-        { name: "INSTAGRAM_APP_SECRET", value: "ig-secret" },
-      ],
+      webhookSecrets: [{ name: "META_APP_SECRET", value: "meta-secret" }],
       verifyToken: "verify-me",
     },
   } as unknown as Deps;
@@ -110,13 +107,9 @@ describe("verification handshake", () => {
 describe("signatures", () => {
   const raw = JSON.stringify({ object: "instagram", entry: [commentEntry()] });
 
-  it("accepts either app secret and notes which one matched", async () => {
+  it("accepts META_APP_SECRET signatures and records which secret matched", async () => {
     expect((await send(raw)).status).toBe(200);
-    expect((await send(raw, sign(raw, "ig-secret"))).status).toBe(200);
-    expect(saved.map((e) => e.payload.signed_with)).toEqual([
-      "META_APP_SECRET",
-      "INSTAGRAM_APP_SECRET",
-    ]);
+    expect(saved.map((e) => e.payload.signed_with)).toEqual(["META_APP_SECRET"]);
   });
 
   it("checks the raw bytes, not the parsed JSON", async () => {

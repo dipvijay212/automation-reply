@@ -1,5 +1,5 @@
 import { AppError, describe, isPermissionError } from "./http.ts";
-import { MetaApiError, MetaNoAnswerError } from "./meta.ts";
+import { MetaApiError, MetaNoAnswerError, REQUIRED_PERMISSIONS } from "./meta.ts";
 import type { Connection, Deps } from "./types.ts";
 
 export type Health = "ok" | "unreachable" | "permission_denied" | "token_invalid";
@@ -38,7 +38,7 @@ export async function watched<T>(
   }
 }
 
-/** Asks Meta for the account and stores the answer, good or bad. */
+/** Asks Meta for token validity and account details, and stores the answer. */
 export async function checkConnection(
   deps: Deps,
   connection: Connection,
@@ -53,7 +53,17 @@ export async function checkConnection(
 
   let account;
   try {
-    account = await deps.meta.getAccount(connection.accessToken);
+    const debug = await deps.meta.debugToken(connection.accessToken);
+    if (!debug.isValid) {
+      return record("token_invalid", "Meta marked this access token invalid or revoked.");
+    }
+    const missing = REQUIRED_PERMISSIONS.filter((p) => !debug.scopes.includes(p));
+    if (missing.length > 0) {
+      const message = `Missing required Unified Login permissions: ${missing.join(", ")}`;
+      await deps.store.recordPermissionError(connection.connectionId, message);
+      return record("permission_denied", message);
+    }
+    account = await deps.meta.getAccount(connection.igUserId, connection.accessToken);
   } catch (error) {
     if (error instanceof MetaApiError) return record(classify(error), describe(error));
     if (error instanceof MetaNoAnswerError) return record("unreachable", `${error.message}.`);
@@ -62,12 +72,16 @@ export async function checkConnection(
   if (account.igUserId !== connection.igUserId) {
     return record("token_invalid", "Meta returned a different account. Connect again.");
   }
-  await deps.store.recordHealth(connection.connectionId, { health: "ok", error: null, account });
+  await Promise.all([
+    deps.store.recordHealth(connection.connectionId, { health: "ok", error: null, account }),
+    deps.store.recordPermissionError(connection.connectionId, null),
+  ]);
   return { health: "ok", error: null };
 }
 
+/** System User tokens have expiresAt === null and do not expire on a timer. */
 export const isExpired = (deps: Deps, connection: Connection) =>
-  !connection.expiresAt || new Date(connection.expiresAt) <= deps.now();
+  connection.expiresAt !== null && new Date(connection.expiresAt) <= deps.now();
 
 export async function requireAnyConnection(deps: Deps): Promise<Connection> {
   const connection = await deps.store.getConnection();

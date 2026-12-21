@@ -2,7 +2,7 @@
 
 A single-admin affiliate marketing and Instagram automation system. DealKhoj replaces Linktree (a public link-in-bio page and an optional product page) and Manychat (keyword-triggered replies to Instagram comments and DMs) for our own Instagram account. It uses only the official Meta Instagram APIs.
 
-> **Status: Phase 1, foundation.** This phase covers the project structure, configuration, authentication, the admin shell, shared UI and utilities, webhook verification and Supabase scaffolding. Products, affiliate links, comment-to-DM automations, the public product page, analytics and earnings are built.
+> **Status: Application code complete; production deployment & live Meta test pending.** All admin modules, public catalogue, security controls, and automated Vitest/PGlite suites are implemented. See [`docs/deployment.md`](docs/deployment.md) before going live with hosted Supabase, Netlify Free, and Meta App Review.
 
 ## Tech stack
 
@@ -158,12 +158,13 @@ Env vars are validated with Zod when first used (see `src/lib/env/`), so `npm ru
 | Instagram       | `/admin/instagram`       | Working: connect, status, disconnect and the test workflow |
 | Reels           | `/admin/reels`           | Working: sync, search and link posts to products           |
 | Automations     | `/admin/automations`     | Working: build, activate and reply to comments             |
-| Webhook events  | `/admin/webhook-events`  | Working: read-only list of what Meta delivered             |
-| Messages        | `/admin/messages`        | Working: the send queue, and review of uncertain messages  |
-| Analytics       | `/admin/analytics`       | Rates, charts over time, top products and reels            |
+| Webhook events  | `/admin/webhook-events`  | Working: masked event log inspection                     |
+| Messages        | `/admin/messages`        | Working: filters, job inspection, safe retries & review    |
+| Analytics       | `/admin/analytics`       | Rates, charts over time, top products, reels & CSV export  |
 | Earnings        | `/admin/earnings`        | Commissions entered by hand or imported from CSV           |
-| Settings        | `/admin/settings`        | Placeholder                                                |
-| System health   | `/admin/system-health`   | Working: env checks and a live Supabase API check          |
+| Audit logs      | `/admin/audit-logs`      | Filterable admin & system change trail                     |
+| Settings        | `/admin/settings`        | Working: brand, defaults, WhatsApp channel, retention      |
+| System health   | `/admin/system-health`   | Working: live DB, Cron, queue, token, Edge & storage check |
 
 ## Architecture notes
 
@@ -199,6 +200,7 @@ See [Authentication](#authentication) for the flows and setup.
 
 The integration uses only Meta's official **Instagram API with Instagram Login**. It **hasn't run against Meta yet**.
 
+- [docs/deployment.md](docs/deployment.md): zero-cost Netlify + hosted Supabase deployment runbook, CLI commands, RLS/storage verification, monitoring, backup/recovery, and production checklist.
 - [docs/instagram-integration.md](docs/instagram-integration.md): login, tokens, statuses, the daily job and every environment variable.
 - [docs/instagram-poc.md](docs/instagram-poc.md): Meta's requirements, likely blockers, dashboard setup and the comment and reply test.
 - [docs/instagram-webhook.md](docs/instagram-webhook.md): the webhook, its dashboard setup, statuses and deleting old events.
@@ -574,4 +576,8 @@ Because Cache Components keeps hidden routes mounted with `<Activity>`, transien
 
 ## Deployment
 
-Deploy to any Node.js host that supports Next.js 16 (Vercel, for example). Set the same environment variables on the host, and set `NEXT_PUBLIC_SITE_URL` to the production URL. Run `npm run check` before each deploy.
+Follow the complete production runbook in [`docs/deployment.md`](docs/deployment.md).
+
+- **Recommended zero-cost hosting:** **Netlify Free** (explicitly permits commercial affiliate marketing use, automatic HTTPS, zero-config Next.js 16 support via `netlify.toml`) + **Hosted Supabase Free** (PostgreSQL + RLS + Vault, Storage, Edge Functions, `pg_cron`). *(Do not use Vercel Hobby for commercial affiliate sites.)*
+- **Legal & Meta URLs:** `/privacy`, `/terms`, and `/data-deletion` are implemented for live HTTPS deployment.
+- **Pre-deploy verification:** Run `npm run lint`, `npm run typecheck`, `npm test`, and a production `next build` (`npm run build` on Linux/CI, or `npx next build --webpack` on restricted Windows loopbacks). Do not declare production readiness until live Meta OAuth, webhooks, App Review, and the 13-step live end-to-end checklist in `docs/deployment.md` pass.

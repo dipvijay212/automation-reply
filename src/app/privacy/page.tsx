@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { ContactDetails } from "@/components/layout/contact-details";
@@ -9,58 +10,85 @@ import { getPublicPageOrDefault } from "@/services/catalog.service";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: `What data ${siteConfig.name} processes, why, and how to have it deleted.`,
+  description: `What data ${siteConfig.name} processes, why, how long it is kept, and how to have it deleted.`,
   alternates: { canonical: routes.privacy },
 };
 
-// Describes what the app does today. Update it together with the code, and when
-// the settings webhooks.retention_days (30) or messages.retention_days (90)
-// change. Have a legal adviser review it before publishing.
 export default function PrivacyPage() {
   return (
     <LegalPage title="Privacy Policy">
-      <p>Last updated: 17 December 2026</p>
+      <p>Last updated: 21 December 2026</p>
 
-      <h2>Visiting this website</h2>
+      <h2>1. Visiting this website</h2>
       <p>
-        You don&apos;t need an account. We don&apos;t set cookies for visitors or use advertising
-        trackers. Our hosting providers process technical data such as your IP address and browser
-        type to deliver the site and keep it secure.
+        {siteConfig.name} does not offer public user registration, set visitor tracking cookies, or
+        run third-party advertising trackers. When you visit the website, our hosting and database
+        providers process standard technical request metadata (such as IP address and user agent)
+        to serve pages securely over HTTPS and protect against abuse.
       </p>
       <Suspense>
         <ClickCounting />
       </Suspense>
 
-      <h2>Shopping links</h2>
+      <h2>2. Affiliate shopping links</h2>
       <p>
-        The shopping buttons are affiliate links. They open the retailer&apos;s site, sometimes
-        through an affiliate network. The retailer and the network can see that you came from{" "}
-        {siteConfig.name} and may set cookies to credit us with a commission. Your purchase, payment
-        and delivery details go to the retailer only; we don&apos;t receive them. The
-        retailer&apos;s own privacy policy applies there.
+        Shopping buttons link directly to third-party merchants or affiliate networks with{" "}
+        <code>rel=&quot;sponsored nofollow noopener&quot;</code>. When you follow a shopping link,
+        the merchant and affiliate network may see the referral source and use their own cookies to
+        attribute commissions. Purchases, payments, shipping, and returns happen solely on the
+        merchant&apos;s site under that merchant&apos;s privacy policy; {siteConfig.name} never
+        receives payment or order details.
       </p>
 
-      <h2>Instagram comments and messages</h2>
+      <h2>3. Instagram comments and direct messages</h2>
       <p>
-        When you comment on our posts or message our account, Instagram sends us your username, your
-        Instagram ID, the text and its time. We use this only to answer you, for example with the
-        product link you asked for, and to prevent duplicate replies. Received events are deleted
-        after about 30 days, and the record of replies after about 90 days.
+        {siteConfig.name} connects its official Instagram Professional account through Meta&apos;s
+        Instagram API with Instagram Login. When you comment on an eligible post/reel or message the
+        connected account, Meta sends webhook event data containing your Instagram username, scoped
+        Instagram user ID, comment or message text, media reference, and timestamp.
+      </p>
+      <ul>
+        <li>
+          <strong>Purpose:</strong> Matching configured trigger keywords, preventing duplicate replies
+          (single reply per comment within Meta&apos;s 7-day private reply window), honoring rate
+          limits, and troubleshooting failed deliveries.
+        </li>
+        <li>
+          <strong>Automated retention:</strong> Webhook event payloads are automatically purged by
+          daily database cleanup after the configured retention window (30 days by default). Message
+          delivery logs and completed queue jobs are purged after the configured retention window (90
+          days by default), except jobs flagged for manual delivery verification until resolved.
+        </li>
+        <li>
+          <strong>Message unsends:</strong> When Meta notifies us that a direct message was deleted,
+          stored message text is immediately erased and unsent replies are cancelled.
+        </li>
+        <li>
+          <strong>No resale or profiling:</strong> Instagram identifiers and handles are masked in
+          administrative event/log inspection views and are never sold or shared with third-party
+          data brokers.
+        </li>
+      </ul>
+
+      <h2>4. Infrastructure and sub-processors</h2>
+      <p>
+        {siteConfig.name} relies on Netlify (frontend application delivery over HTTPS), Supabase
+        (PostgreSQL database, Row Level Security, private product-image storage, Vault token
+        encryption, and Edge Functions), and Meta Platforms (official Instagram APIs). Only the
+        authorized site administrator can sign in to the private management dashboard.
       </p>
 
-      <h2>Who processes the data</h2>
+      <h2>5. Your rights and data deletion</h2>
       <p>
-        We use service providers for hosting and our database (Supabase), and Meta for Instagram. We
-        don&apos;t sell personal data.
+        You may request access to, correction of, or immediate deletion of Instagram interaction data
+        associated with your account. Follow the steps on our{" "}
+        <Link href={routes.dataDeletion} className="text-brand underline underline-offset-4">
+          Data Deletion Instructions
+        </Link>{" "}
+        page or contact us directly below.
       </p>
 
-      <h2>Your choices</h2>
-      <p>
-        You can ask what we hold about you, or ask us to correct or delete it, using the contact
-        details below. For Instagram data, include your username so that we can find it.
-      </p>
-
-      <h2>Contact</h2>
+      <h2>6. Contact</h2>
       <p>
         {siteConfig.name}: <ContactDetails />
       </p>
@@ -68,17 +96,21 @@ export default function PrivacyPage() {
   );
 }
 
-/** Follows the admin's switch under Settings. */
+/** Follows the admin's click-counting toggle under Settings. */
 async function ClickCounting() {
   const { countsClicks } = await getPublicPageOrDefault();
   return countsClicks ? (
     <p>
-      We count how often a product page is viewed and how often a shopping link is opened. We keep
-      only totals per product and hour. They contain no IP address, browser details, location or ID,
-      so they can&apos;t be linked to you. If your browser sends Do Not Track or Global Privacy
-      Control, we don&apos;t count you.
+      <strong>Aggregate product analytics:</strong> When enabled by the site administrator,{" "}
+      {siteConfig.name} records aggregate hourly page-view and outbound click totals per product in
+      an anonymous counter table. No IP addresses, cookies, browser fingerprints, or personal
+      identifiers are stored, and browsers sending Do Not Track (DNT) or Global Privacy Control
+      (GPC) signals are excluded automatically.
     </p>
   ) : (
-    <p>We don&apos;t use analytics or record which shopping links you open.</p>
+    <p>
+      <strong>Aggregate product analytics:</strong> Click and view counting is currently turned off;
+      no link-click or view counters are recorded.
+    </p>
   );
 }

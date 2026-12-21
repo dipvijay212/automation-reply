@@ -26,13 +26,17 @@ Set with `npx supabase secrets set --env-file supabase/functions/.env`, from [`.
 
 | Name                        | Required      | Value                                                                                  |
 | --------------------------- | ------------- | -------------------------------------------------------------------------------------- |
-| `INSTAGRAM_APP_ID`          | yes           | Instagram app ID from **Business login settings**. Not the Meta app ID                 |
-| `INSTAGRAM_APP_SECRET`      | yes           | Instagram app secret from the same page                                                |
-| `META_APP_SECRET`           | yes           | App secret from **App settings > Basic**, for webhook signatures                       |
-| `META_WEBHOOK_VERIFY_TOKEN` | yes           | Random string, also entered in Meta's webhook settings                                 |
-| `SITE_URL`                  | yes           | Where the admin returns after login. Origin only, `https` (or `http://localhost:3000`) |
-| `CRON_SECRET`               | for both jobs | Random string. Without it, scheduled calls are refused                                 |
-| `META_GRAPH_API_VERSION`    | no            | Defaults to `v27.0`                                                                    |
+| `INSTAGRAM_APP_ID`          | no (legacy)   | Removed — Unified Login uses `META_APP_ID`                                                                 |
+| `INSTAGRAM_APP_SECRET`      | no (legacy)   | Removed — Unified Login uses `META_APP_SECRET`                                                             |
+| `META_APP_ID`               | yes           | Meta App ID from **App settings > Basic**                                                                |
+| `META_APP_SECRET`           | yes           | Meta App Secret from **App settings > Basic** (used for `/debug_token`, OAuth, and webhook signatures)    |
+| `META_CONFIGURATION_ID`     | optional      | Facebook Login for Business Configuration ID under **API setup with Unified login**                        |
+| `INSTAGRAM_ACCOUNT_ID`      | yes (init)    | Connected Instagram Professional Account ID (`178414...`)                                                  |
+| `INSTAGRAM_ACCESS_TOKEN`    | yes (init)    | Generated Unified Login System User access token (imported into Supabase Vault by the admin)               |
+| `META_WEBHOOK_VERIFY_TOKEN` | yes           | Random string, also entered in Meta's webhook settings                                                     |
+| `SITE_URL`                  | yes           | Where the admin returns after OAuth or stays on `/admin/instagram` (`https://<domain>`)                    |
+| `CRON_SECRET`               | for both jobs | Random string. Without it, scheduled calls are refused                                                     |
+| `META_GRAPH_API_VERSION`    | no            | Defaults to `v27.0`                                                                                        |
 
 Supabase provides `SUPABASE_URL` and `SUPABASE_SECRET_KEYS` (or the older `SUPABASE_SERVICE_ROLE_KEY`). Don't set them.
 
@@ -40,22 +44,17 @@ Supabase provides `SUPABASE_URL` and `SUPABASE_SECRET_KEYS` (or the older `SUPAB
 
 No Instagram values. It needs only `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `ADMIN_EMAIL` and `NEXT_PUBLIC_SITE_URL`.
 
-## Login
+## Connection & System User Token Storage
 
-1. The admin clicks **Connect Instagram**. The function creates a random 256-bit state and stores only its SHA-256 hash, tied to the admin, for 10 minutes. Starting another login cancels the earlier one.
-2. The browser goes to `https://www.instagram.com/oauth/authorize`. The app refuses to open any other address.
-3. Instagram returns to `instagram-callback`. The state works once, and only while the person who started it is still an admin.
-4. The function exchanges the code for a 1-hour token and that for a 60-day token. It then reads the account ID, username, name, type and profile picture.
-5. The browser returns to `SITE_URL/admin/instagram` with a fixed result code. The path is fixed and nothing in the request can change the target, so it can't be used as an open redirect.
-
-Reconnecting works only with the account that is already connected. To switch accounts, disconnect first.
+1. The admin clicks **Connect Instagram** on `/admin/instagram`.
+2. `instagram-connect` (`action: "connect_system_user"`) reads `INSTAGRAM_ACCOUNT_ID` and `INSTAGRAM_ACCESS_TOKEN` strictly inside the Edge Function, calls `GET https://graph.facebook.com/v27.0/debug_token` (confirming `is_valid`, scopes, and expiry), and calls `GET https://graph.facebook.com/v27.0/{ig_user_id}?fields=id,username,name,profile_picture_url`.
+3. The token is encrypted into **Supabase Vault** via `public.save_instagram_connection()` with `token_type = 'system_user'` (`token_expires_at = null` when non-expiring).
+4. Runtime Edge Functions read the token only through `public.get_instagram_connection()`; the token never reaches Next.js responses, client bundles, or logs.
 
 ## Tokens
 
-- The token is encrypted in **Supabase Vault**. `private.instagram_tokens` keeps only a reference and the expiry date.
-- Only Edge Functions can read it, through `get_instagram_connection()`. Neither the admin nor the Next.js app can. Anyone with owner access to the Supabase project's database can, as with any Vault secret.
-- Meta's error messages are cleaned of tokens and secrets before they're logged or shown.
-- A token lasts 60 days. [Meta extends it](https://developers.facebook.com/docs/instagram-platform/reference/refresh_access_token) by another 60 once it's at least 24 hours old and while it hasn't expired. The daily job does that during its last 30 days, so it has about 30 tries. An expired token can't be extended: log in again.
+- System User tokens (`expires_at = 0` in `/debug_token`) do **not** expire on Meta's 60-day schedule and do not use legacy `ig_refresh_token`.
+- The daily `refresh-instagram-token` Cron job checks token validity and permissions against `/debug_token` and `GET /{ig_user_id}` so revoked or invalidated tokens are detected immediately.
 
 ### Schedule the jobs
 

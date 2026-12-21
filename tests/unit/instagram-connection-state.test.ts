@@ -16,11 +16,11 @@ const healthy = {
 describe("connectionState", () => {
   it.each([
     ["connected", true, {}],
+    ["connected", true, { token_expires_at: null }],
     ["disconnected", false, { is_active: false }],
     ["expired", false, { token_expires_at: "2026-12-17T09:59:00Z" }],
-    ["expired", false, { token_expires_at: null }],
     ["revoked", false, { health: "token_invalid" }],
-    ["missing_permissions", false, { permissions: ["instagram_business_basic"] }],
+    ["missing_permissions", false, { permissions: ["instagram_basic"] }],
     ["permission_problem", true, { permission_error: "Refused" }],
     ["permission_problem", true, { health: "permission_denied" }],
     ["unverified", true, { health: "unreachable" }],

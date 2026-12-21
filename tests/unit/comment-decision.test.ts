@@ -133,10 +133,10 @@ describe("eligibility", () => {
   it("needs a working connection to the account the comment was sent to", () => {
     const account = context.account!;
     expect(reason({}, { account: null })).toBe("invalid_connection");
+    expect(reason({}, { account: { ...account, token_expires_at: null } })).toBe("reply");
     for (const broken of [
       { is_active: false },
       { health: "token_invalid" },
-      { token_expires_at: null },
       { token_expires_at: ago(1) },
     ]) {
       expect(reason({}, { account: { ...account, ...broken } })).toBe("invalid_connection");

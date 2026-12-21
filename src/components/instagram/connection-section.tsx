@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { PageSection } from "@/components/layout/page-container";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { INSTAGRAM_PERMISSIONS } from "@/lib/constants/domain";
 import { routes } from "@/lib/constants/routes";
@@ -23,7 +24,6 @@ import {
   CheckConnectionButton,
   ConnectButton,
   DisconnectButton,
-  StepButton,
 } from "./workflow-buttons";
 
 const ACCOUNT_TYPES: Record<string, string> = { BUSINESS: "Business", MEDIA_CREATOR: "Creator" };
@@ -53,7 +53,7 @@ export function ConnectionSection({
     return (
       <PageSection
         title="Account"
-        description="You log in on instagram.com with a business or creator account. DealKhoj never sees your password."
+        description="Connects your Instagram Professional account using the server-side Meta Unified Login System User token stored in Supabase Vault."
       >
         <ConnectButton label="Connect Instagram" />
       </PageSection>
@@ -102,7 +102,7 @@ export function ConnectionSection({
           <span>{stateLabel}</span> — <span className="text-muted">{hint}</span>
         </Detail>
         <Detail term="Account type">
-          {ACCOUNT_TYPES[account.account_type ?? ""] ?? "Not reported"}
+          {account.account_type ? (ACCOUNT_TYPES[account.account_type] ?? account.account_type) : "Professional (Unified Login)"}
         </Detail>
         <Detail term="Account ID">
           <span className="font-mono">{account.ig_user_id}</span>
@@ -117,16 +117,16 @@ export function ConnectionSection({
               </li>
             ))}
           </ul>
-          <p className="mt-1 text-xs text-muted">As granted at login.</p>
+          <p className="mt-1 text-xs text-muted">Verified via Graph API /debug_token.</p>
         </Detail>
-        <Detail term="Token expiry">
+        <Detail term="Token validity">
           {account.token_expires_at ? (
             <>
-              {formatDateTime(account.token_expires_at)}
+              Expires {formatDateTime(account.token_expires_at)}
               {days !== null ? ` (${days} day${days === 1 ? "" : "s"} left)` : ""}
             </>
           ) : (
-            "Unknown"
+            "System User token (non-expiring unless revoked)"
           )}
         </Detail>
         {account.token_refreshed_at ? (
@@ -183,7 +183,11 @@ export function ConnectionSection({
 
       <div className="flex flex-wrap items-start gap-2 border-t pt-4">
         <CheckConnectionButton />
-        {usable ? <StepButton step="refresh" label="Extend token" /> : null}
+        {usable ? (
+          <Link href={routes.admin.reels} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            Sync reels
+          </Link>
+        ) : null}
         <ConnectButton label="Reconnect" />
         <DisconnectButton username={account.username} />
       </div>

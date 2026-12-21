@@ -1,6 +1,7 @@
 import "server-only";
 
 import { NON_RETRYABLE_FAILURE_REASONS, SETTING_KEYS } from "@/lib/constants/domain";
+import { postgrestIlikePattern } from "@/lib/utils/postgrest";
 import { createClient } from "@/lib/supabase/server";
 import {
   MESSAGE_PAGE_SIZE,
@@ -60,9 +61,9 @@ async function queryMessages({ q, status, type, product, page }: MessageListPara
   if (type) query = query.eq("message_type", type);
   if (product) query = query.eq("product_id", product);
   if (q) {
-    const esc = q.replace(/[\\%_,()]/g, "\\$&");
+    const pattern = postgrestIlikePattern(q);
     query = query.or(
-      `comment_id.ilike.%${esc}%,meta_message_id.ilike.%${esc}%,matched_keyword.ilike.%${esc}%,last_error.ilike.%${esc}%`,
+      `comment_id.ilike.${pattern},meta_message_id.ilike.${pattern},matched_keyword.ilike.${pattern},last_error.ilike.${pattern}`,
     );
   }
   return query;

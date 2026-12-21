@@ -1,0 +1,12 @@
+# Netlify deployment configuration for DealKhoj (Next.js 16)
+# Netlify Free explicitly permits commercial affiliate marketing sites,
+# enforces HTTPS automatically, and runs Next.js via @netlify/plugin-nextjs.
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "24"
+  # Set IMAGE_OPTIMIZATION = "off" in Netlify UI if you want Supabase Storage
+  # images served directly without burning Netlify image transformation quota.

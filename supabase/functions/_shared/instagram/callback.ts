@@ -3,9 +3,9 @@ import { MetaApiError, REQUIRED_PERMISSIONS } from "./meta.ts";
 import type { Deps } from "./types.ts";
 
 /**
- * GET, opened by Instagram after the login. The state proves that the admin
- * started it. Always ends on the settings page with a fixed result code; Meta's
- * error text goes to the function logs, never into the URL.
+ * GET, opened by Meta Unified Login after OAuth authorization. The state proves
+ * that the admin started it. Always ends on /admin/instagram with a fixed code;
+ * tokens and Meta's error messages never enter the redirect URL.
  */
 export async function handleCallback(request: Request, deps: Deps): Promise<Response> {
   const back = (result: string, code?: number) => {
@@ -34,26 +34,33 @@ export async function handleCallback(request: Request, deps: Deps): Promise<Resp
     const code = params.get("code")?.replace(/#_$/, "");
     if (!code || code.length > 2048) return back("error");
 
-    const short = await deps.meta.exchangeCode(code, deps.config.redirectUri);
-    const long = await deps.meta.exchangeForLongLived(short.accessToken);
-    const account = await deps.meta.getAccount(long.accessToken);
-    const { accountType } = account;
-    if (accountType !== "BUSINESS" && accountType !== "MEDIA_CREATOR") {
-      return back("not_professional");
-    }
+    const exchanged = await deps.meta.exchangeCode(code, deps.config.redirectUri);
+    const debug = await deps.meta.debugToken(exchanged.accessToken);
+    if (!debug.isValid) return back("error");
+
+    const targetIgId =
+      login.expectedIgUserId ?? deps.config.systemUser.igAccountId ?? debug.targetIds[0] ?? null;
+    if (!targetIgId) return back("error");
+
+    const account = await deps.meta.getAccount(targetIgId, exchanged.accessToken);
     // Reconnecting must not silently switch accounts: disconnect first.
     if (login.expectedIgUserId && login.expectedIgUserId !== account.igUserId) {
       return back("wrong_account");
     }
 
+    const expiresAt = debug.expiresAt
+      ? debug.expiresAt
+      : exchanged.expiresInSeconds
+        ? new Date(deps.now().getTime() + exchanged.expiresInSeconds * 1000).toISOString()
+        : null;
+
     await deps.store.saveConnection({
       ...account,
-      accountType,
-      permissions: short.permissions,
-      accessToken: long.accessToken,
-      expiresAt: new Date(deps.now().getTime() + long.expiresInSeconds * 1000).toISOString(),
+      permissions: debug.scopes,
+      accessToken: exchanged.accessToken,
+      expiresAt,
     });
-    const complete = REQUIRED_PERMISSIONS.every((p) => short.permissions.includes(p));
+    const complete = REQUIRED_PERMISSIONS.every((p) => debug.scopes.includes(p));
     return back(complete ? "connected" : "missing_permissions");
   } catch (error) {
     if (error instanceof MetaApiError) {

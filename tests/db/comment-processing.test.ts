@@ -214,6 +214,67 @@ it("logs IDs and reasons as JSON, without names or text", async () => {
   expect(JSON.stringify(lines)).not.toMatch(/someone|my number|LINK/);
 });
 
+it("routes the same keyword on two different reels to each reel's mapped product", async () => {
+  const [secondProduct] = await t.as("authenticated", ADMIN, () =>
+    t.rows<{ id: string }>(`
+      insert into public.products (name, slug, category, display_price, original_price, price_last_verified_at, is_active, is_published)
+      values ('Desk Lamp', 'desk-lamp-test', 'home', 899, 1499, now(), true, true)
+      returning id`),
+  );
+  const [secondLink] = await t.as("authenticated", ADMIN, () =>
+    t.rows<{ id: string }>(`
+      insert into public.affiliate_links
+        (product_id, retailer, affiliate_network, original_url, affiliate_url, is_active, verification_status, last_verified_at, allowed_channels, channel_approvals)
+      values (
+        '${secondProduct!.id}', 'flipkart', 'flipkart_affiliate', 'https://www.flipkart.com/desk-lamp',
+        'https://example.com/go/desk-lamp?aff=dk', true, 'verified', now(),
+        array['instagram_dm'],
+        '{"instagram_dm": {"confirmed": true}}'::jsonb
+      )
+      returning id`),
+  );
+  const [secondAutomation] = await t.as("authenticated", ADMIN, () =>
+    t.rows<{ id: string }>(`
+      insert into public.automations (name, reel_id, product_id, affiliate_link_id, trigger_keywords,
+          public_reply_template, private_reply_template, is_enabled)
+      values (
+        'For 502',
+        (select id from public.instagram_reels where ig_media_id = '502'),
+        '${secondProduct!.id}',
+        '${secondLink!.id}',
+        '{link}',
+        null,
+        '{{product_name}}: {{affiliate_url}}',
+        true
+      )
+      returning id`),
+  );
+
+  try {
+    await accept("c_reel_1", { media: { id: "501" }, text: "LINK please" });
+    await accept("c_reel_2", { media: { id: "502" }, text: "LINK please" });
+    await run();
+
+    const rows = await t.rows<{ comment_id: string; product_id: string; payload: { text: string } }>(`
+      select comment_id, product_id, payload
+      from public.message_queue
+      where comment_id in ('c_reel_1', 'c_reel_2')
+      order by comment_id`);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.comment_id).toBe("c_reel_1");
+    expect(rows[0]!.payload.text).toContain("https://example.com/go/amazon-earbuds?tag=dev");
+    expect(rows[1]!.comment_id).toBe("c_reel_2");
+    expect(rows[1]!.product_id).toBe(secondProduct!.id);
+    expect(rows[1]!.payload.text).toBe("Desk Lamp: https://example.com/go/desk-lamp?aff=dk");
+  } finally {
+    await t.db.exec(`
+      delete from public.message_queue where comment_id in ('c_reel_1', 'c_reel_2');
+      delete from public.automations where id = '${secondAutomation!.id}';
+      delete from public.affiliate_links where id = '${secondLink!.id}';
+      delete from public.products where id = '${secondProduct!.id}';`);
+  }
+});
+
 it("keeps the functions and queue changes away from the admin", async () => {
   for (const sql of [
     `select public.load_comment_context('${ADMIN}', '{}', 'x')`,

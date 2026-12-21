@@ -1134,6 +1134,16 @@ export type Database = {
         Args: never;
         Returns: { brand_logo_url: string; brand_name: string; tagline: string }[];
       };
+      get_storage_health: {
+        Args: never;
+        Returns: {
+          bucket_files: number;
+          pending_images: number;
+          ready_images: number;
+          storage_limit_mb: number;
+          tracked_bytes: number;
+        }[];
+      };
       get_retention_preview: {
         Args: never;
         Returns: {
