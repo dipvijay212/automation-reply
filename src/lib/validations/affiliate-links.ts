@@ -37,7 +37,14 @@ export const affiliateLinkFormSchema = z
     // Older links may use other slugs; the service allows those only unchanged.
     retailer: slug("Choose a retailer"),
     affiliateNetwork: slug("Choose a network"),
-    originalUrl: link("Paste the product's page on the retailer's site"),
+    /** Optional: the form asks only for the link people get. Empty means the same link. */
+    originalUrl: z
+      .string()
+      .trim()
+      .superRefine((value, ctx) => {
+        const message = value === "" ? null : linkUrlProblem(value);
+        if (message) ctx.addIssue({ code: "custom", message });
+      }),
     affiliateUrl: link("Paste the affiliate link you generated"),
     commissionRate: z.preprocess(
       emptyToUndefined,
@@ -63,7 +70,7 @@ export const affiliateLinkFormSchema = z
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
 
-    if (linkUrlProblem(value.originalUrl) === null) {
+    if (value.originalUrl !== "" && linkUrlProblem(value.originalUrl) === null) {
       if (!matchesRetailer(value.originalUrl, value.retailer)) {
         issue("originalUrl", `This link isn't on ${labelFor(RETAILER_LABELS, value.retailer)}`);
       }

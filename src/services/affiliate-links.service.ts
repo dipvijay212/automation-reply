@@ -182,7 +182,8 @@ const CONFIRM_FIRST = fail(FIX_FIELDS, {
 const toRow = (values: AffiliateLinkFormValues, approvals: Json, previous: string | null) => ({
   retailer: values.retailer,
   affiliate_network: values.affiliateNetwork,
-  original_url: values.originalUrl,
+  // The form asks for one link; it then also stands for the product's page.
+  original_url: values.originalUrl || values.affiliateUrl,
   affiliate_url: values.affiliateUrl,
   commission_rate: values.commissionRate ?? null,
   allowed_channels: [...new Set(values.channels)],

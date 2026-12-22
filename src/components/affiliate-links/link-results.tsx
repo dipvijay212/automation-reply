@@ -58,16 +58,6 @@ const linkColumns: DataTableColumn<AffiliateLinkItem>[] = [
     ),
   },
   {
-    id: "commission",
-    header: "Commission",
-    cell: (row) =>
-      row.commission_rate === null ? (
-        <Badge tone="warning">Unknown</Badge>
-      ) : (
-        <span className="tabular-nums">{row.commission_rate}%</span>
-      ),
-  },
-  {
     id: "channels",
     header: "Approved channels",
     cell: (row) =>

@@ -49,14 +49,10 @@ export const NETWORK_RETAILER: Record<string, string> = {
 
 /** Signs that a pasted affiliate link may not earn commission. Advice only. */
 export function trackingWarning(link: {
-  original_url: string;
   affiliate_url: string;
   affiliate_network: string;
 }): string | null {
   if (!link.affiliate_url || !URL.canParse(link.affiliate_url)) return null;
-  if (link.affiliate_url === link.original_url) {
-    return "The affiliate link is the same as the product link, so it has no tracking.";
-  }
   const params = new URL(link.affiliate_url).searchParams;
   if (
     link.affiliate_network === "amazon_associates" &&
@@ -76,10 +72,8 @@ export function trackingWarning(link: {
 }
 
 export type LinkHealth = {
-  original_url: string;
   affiliate_url: string;
   affiliate_network: string;
-  commission_rate: number | null;
   allowed_channels: string[];
   verification_status: string;
   display_price: number | null;
@@ -97,7 +91,6 @@ export function linkWarnings(link: LinkHealth, now: Date = new Date()): string[]
   if (link.allowed_channels.length === 0) {
     warnings.push("No channel is approved, so this link can't be promoted anywhere.");
   }
-  if (link.commission_rate === null) warnings.push("Commission rate unknown.");
   const price = priceWarning(link, now);
   if (price) warnings.push(price);
   const tracking = trackingWarning(link);

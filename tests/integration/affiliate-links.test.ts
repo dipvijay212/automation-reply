@@ -75,6 +75,16 @@ describe("createAffiliateLink", () => {
     });
   });
 
+  it("needs only the link people get, which then also stands for the product page", async () => {
+    const client = use(() => ({}));
+    const short = { ...form, originalUrl: "", affiliateUrl: "https://fktr.in/eeEwhb2" };
+    expect(await service.createAffiliateLink(short)).toMatchObject({ ok: true });
+    expect(written(client)).toMatchObject({
+      original_url: "https://fktr.in/eeEwhb2",
+      affiliate_url: "https://fktr.in/eeEwhb2",
+    });
+  });
+
   it("refuses a channel the admin didn't confirm", async () => {
     const client = use(() => ({}));
     const result = await service.createAffiliateLink({ ...form, channels: ["telegram"] });

@@ -60,10 +60,8 @@ describe("matchesRetailer", () => {
 describe("warnings", () => {
   const now = new Date("2026-12-17T06:00:00Z");
   const healthy: LinkHealth = {
-    original_url: "https://www.amazon.in/dp/X",
     affiliate_url: "https://www.amazon.in/dp/X?tag=me-21",
     affiliate_network: "amazon_associates",
-    commission_rate: 5,
     allowed_channels: ["public_page"],
     verification_status: "verified",
     display_price: 999,
@@ -72,13 +70,6 @@ describe("warnings", () => {
 
   it("says nothing about a healthy link", () => {
     expect(linkWarnings(healthy, now)).toEqual([]);
-  });
-
-  it("warns about an unknown commission, but not about 0%", () => {
-    expect(linkWarnings({ ...healthy, commission_rate: null }, now)).toEqual([
-      "Commission rate unknown.",
-    ]);
-    expect(linkWarnings({ ...healthy, commission_rate: 0 }, now)).toEqual([]);
   });
 
   it("warns about outdated and never-checked prices", () => {
@@ -99,7 +90,7 @@ describe("warnings", () => {
           ...healthy,
           allowed_channels: [],
           verification_status: "unverified",
-          affiliate_url: healthy.original_url,
+          affiliate_url: "https://www.amazon.in/dp/X",
         },
         now,
       ),

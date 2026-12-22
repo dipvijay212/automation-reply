@@ -91,7 +91,6 @@ export function AffiliateLinkForm({
   const retailerLabel = labelFor(RETAILER_LABELS, values.retailer);
   const hasProgram = values.retailer !== "" && values.affiliateNetwork !== "";
   const tracking = trackingWarning({
-    original_url: values.originalUrl.trim(),
     affiliate_url: values.affiliateUrl.trim(),
     affiliate_network: values.affiliateNetwork,
   });
@@ -240,27 +239,10 @@ export function AffiliateLinkForm({
         </div>
 
         <FormField
-          label="Original product URL"
-          htmlFor="originalUrl"
-          error={errors.originalUrl?.message}
-          hint="The product's page on the retailer's site."
-          required
-        >
-          <Input
-            {...field("originalUrl")}
-            type="url"
-            inputMode="url"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="https://"
-            {...register("originalUrl")}
-          />
-        </FormField>
-        <FormField
-          label="Generated affiliate URL"
+          label="Product link"
           htmlFor="affiliateUrl"
-          error={errors.affiliateUrl?.message}
-          hint="Saved exactly as pasted. Tracking parameters are never changed."
+          error={errors.affiliateUrl?.message ?? errors.originalUrl?.message}
+          hint="The link people get, for example https://fktr.in/… from EarnKaro. Saved exactly as pasted."
           required
         >
           <Input
@@ -276,30 +258,6 @@ export function AffiliateLinkForm({
         {tracking ? (
           <Alert tone="warning" title={tracking}>
             Check that you copied the link from the affiliate platform.
-          </Alert>
-        ) : null}
-
-        <FormField
-          label="Commission (%)"
-          htmlFor="commissionRate"
-          error={errors.commissionRate?.message}
-          hint="Leave empty if you don't know it."
-          className="sm:max-w-xs"
-        >
-          <Input
-            {...field("commissionRate")}
-            type="number"
-            inputMode="decimal"
-            min={0}
-            max={100}
-            step="0.01"
-            {...register("commissionRate")}
-          />
-        </FormField>
-        {values.commissionRate === "" ? (
-          <Alert tone="warning" title="Commission rate unknown">
-            You can save the link, but you won&apos;t know what a sale earns. Look the rate up on
-            the affiliate platform.
           </Alert>
         ) : null}
       </PageSection>
