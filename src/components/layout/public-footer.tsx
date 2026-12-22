@@ -9,6 +9,7 @@ import { getBrandConfigOrDefault } from "@/services/catalog.service";
 import { ContactDetails } from "./contact-details";
 
 const links = [
+  { href: routes.affiliateDisclosure, label: "Affiliate disclosure" },
   { href: routes.privacy, label: "Privacy policy" },
   { href: routes.terms, label: "Terms" },
   { href: routes.dataDeletion, label: "Data deletion" },
@@ -32,7 +33,7 @@ export function PublicFooter({ className }: { className?: string }) {
       <p>
         Contact: <ContactDetails />
       </p>
-      <nav aria-label="Legal" className="flex justify-center gap-4">
+      <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-4 gap-y-1">
         {links.map((link) => (
           <Link key={link.href} href={link.href} className="py-1 hover:text-foreground">
             {link.label}

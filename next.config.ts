@@ -31,6 +31,8 @@ const nextConfig: NextConfig = {
     // being served within minutes (the source route also caches for 5 min).
     minimumCacheTTL: 300,
     remotePatterns: [
+      // Cloudinary product image storage
+      { protocol: "https", hostname: "res.cloudinary.com" },
       // Instagram / Meta CDN media
       { protocol: "https", hostname: "*.cdninstagram.com" },
       { protocol: "https", hostname: "*.fbcdn.net" },

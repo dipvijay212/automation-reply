@@ -21,9 +21,7 @@ export const PRODUCT_IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,.jpg,.jpeg,
 const MB = 1024 * 1024;
 
 /**
- * Hard cap set on the `product-images` bucket (`file_size_limit`). Supabase
- * rejects anything larger whatever the app says. To raise it, change the
- * bucket in a new migration as well as the setting below.
+ * Hard cap for product image uploads (5 MB). Matches the database/upload rules.
  */
 export const PRODUCT_IMAGE_BUCKET_LIMIT_BYTES = 5 * MB;
 
@@ -32,7 +30,7 @@ const DEFAULT_MAX_MB = 5;
 /**
  * Configurable upload limit, `NEXT_PUBLIC_PRODUCT_IMAGE_MAX_MB` (default 5).
  * Public because the browser checks it before uploading; the server checks it
- * again. Clamped to the bucket's hard cap.
+ * again. Clamped to the hard cap.
  */
 export function getProductImageMaxBytes(): number {
   const raw = Number(process.env.NEXT_PUBLIC_PRODUCT_IMAGE_MAX_MB);

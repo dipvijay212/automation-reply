@@ -6,6 +6,7 @@ import { captureRedirect, redirectMock } from "../support/next-mocks";
 
 const mocks = vi.hoisted(() => ({ supabase: null as unknown }));
 
+vi.mock("next/cache", () => ({ io: async () => undefined }));
 vi.mock("next/navigation", () => ({ redirect: redirectMock }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => mocks.supabase }));
 

@@ -3,7 +3,14 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  PRODUCT_IMAGES_BUCKET,
+  createCloudinarySignedDeliveryUrl,
+  createCloudinaryUploadTicket,
+  deleteCloudinaryImage,
+  deleteCloudinaryImages,
+  downloadCloudinaryImage,
+  isCloudinaryConfigured,
+} from "@/lib/cloudinary/server";
+import {
   PRODUCT_IMAGE_MAX_DIMENSION,
   PRODUCT_IMAGE_MAX_PIXELS,
   PRODUCT_IMAGE_MIN_DIMENSION,
@@ -19,22 +26,22 @@ import type { Database } from "@/types/database";
 import type { ProductImage } from "@/types/domain";
 
 /**
- * Product image lifecycle. Every function that acts for the admin uses the
- * admin's own Supabase client, so table RLS and the storage policies apply.
- * The service role is used only to mark a verified upload `ready` and by the
- * orphan cleanup job.
+ * Product image lifecycle backed by Cloudinary (authenticated delivery type).
+ * Every function that acts for the admin uses the admin's own Supabase client
+ * for `product_images` / `products` metadata, so table RLS applies. The service
+ * role is used only to mark a verified upload `ready` and by the orphan
+ * cleanup job.
  *
- *   1. createProductImageUpload   pending row + signed upload URL (2 h)
- *   2. (browser)                  PUTs the file straight to Storage
- *   3. finalizeProductImageUpload checks the stored bytes, marks the row
- *                                 ready, makes it the product's image and
- *                                 deletes the image it replaced
+ *   1. createProductImageUpload   pending row + signed Cloudinary upload fields
+ *   2. (browser)                  POSTs the file straight to Cloudinary
+ *   3. finalizeProductImageUpload downloads bytes via signed API, verifies
+ *                                 type/size/dimensions, marks row ready,
+ *                                 attaches to product, deletes replaced image
  *   on failure                    cancelProductImageUpload / the cleanup job
  */
 
 type Client = SupabaseClient<Database>;
 
-const SIGNED_PREVIEW_SECONDS = 60 * 60;
 /** Unfinished uploads allowed per product at once (stops runaway retries). */
 const MAX_PENDING_PER_PRODUCT = 5;
 
@@ -46,14 +53,15 @@ export type AdminProductImage = {
   width: number;
   height: number;
   createdAt: string;
-  /** Short-lived signed URL: the bucket is private. */
+  /** Signed Cloudinary delivery URL (authenticated asset). */
   previewUrl: string | null;
 };
 
 export type ProductImageUploadTicket = {
   imageId: string;
   productId: string;
-  signedUrl: string;
+  uploadUrl: string;
+  fields: Record<string, string>;
 };
 
 const fail = (error: string): ActionResult<never> => ({ ok: false, error });
@@ -62,10 +70,7 @@ function log(event: string, detail: unknown) {
   console.error(`[product-images] ${event}`, detail instanceof Error ? detail.message : detail);
 }
 
-async function toAdminImage(supabase: Client, row: ProductImage): Promise<AdminProductImage> {
-  const { data } = await supabase.storage
-    .from(PRODUCT_IMAGES_BUCKET)
-    .createSignedUrl(row.storage_path, SIGNED_PREVIEW_SECONDS);
+function toAdminImage(row: ProductImage): AdminProductImage {
   return {
     id: row.id,
     storagePath: row.storage_path,
@@ -74,14 +79,14 @@ async function toAdminImage(supabase: Client, row: ProductImage): Promise<AdminP
     width: row.width ?? 0,
     height: row.height ?? 0,
     createdAt: row.created_at,
-    previewUrl: data?.signedUrl ?? null,
+    previewUrl: createCloudinarySignedDeliveryUrl(row.storage_path),
   };
 }
 
 /**
- * Deletes an image row, then its file. Row first: if the file delete then
- * fails, the file has no row and the cleanup job removes it. Both steps are
- * refused by the database while a product still uses the image.
+ * Deletes an image row, then its Cloudinary asset. Row first: if the remote
+ * delete then fails, the asset has no row (or is logged for manual retry).
+ * The database refuses to delete a row while a product still uses the image.
  */
 async function deleteImage(supabase: Client, image: Pick<ProductImage, "id" | "storage_path">) {
   const row = await supabase.from("product_images").delete().eq("id", image.id).select("id");
@@ -89,8 +94,8 @@ async function deleteImage(supabase: Client, image: Pick<ProductImage, "id" | "s
     log("row delete failed", row.error);
     return false;
   }
-  const file = await supabase.storage.from(PRODUCT_IMAGES_BUCKET).remove([image.storage_path]);
-  if (file.error) log("file delete failed (cleanup job will retry)", file.error);
+  const file = await deleteCloudinaryImage(image.storage_path);
+  if (!file.ok) log("cloudinary delete failed", file.error);
   return true;
 }
 
@@ -105,7 +110,7 @@ export async function loadAdminProductImage(
     .eq("id", imageId)
     .maybeSingle();
   if (error) throw new Error("Could not load the product image.", { cause: error });
-  return data ? toAdminImage(supabase, data) : null;
+  return data ? toAdminImage(data) : null;
 }
 
 // -----------------------------------------------------------------------------
@@ -118,6 +123,12 @@ export async function createProductImageUpload(
   if (!parsed.success) {
     return fail(parsed.error.issues[0]?.message ?? "Invalid upload request.");
   }
+  if (!isCloudinaryConfigured()) {
+    return fail(
+      "Cloudinary is not configured. Add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.",
+    );
+  }
+
   const { productId, mimeType } = parsed.data;
   const supabase = await createClient();
 
@@ -145,19 +156,21 @@ export async function createProductImageUpload(
     return fail("Could not start the upload. Try again.");
   }
 
-  // Authorised by the storage INSERT policy (admin + pending row) right now.
-  const signed = await supabase.storage
-    .from(PRODUCT_IMAGES_BUCKET)
-    .createSignedUploadUrl(reserved.data.storage_path);
-  if (signed.error) {
-    log("signed upload URL failed", signed.error);
+  const ticket = createCloudinaryUploadTicket(reserved.data.storage_path);
+  if (!ticket) {
+    log("cloudinary ticket failed", "missing config");
     await supabase.from("product_images").delete().eq("id", reserved.data.id);
     return fail("Could not start the upload. Try again.");
   }
 
   return {
     ok: true,
-    data: { imageId: reserved.data.id, productId, signedUrl: signed.data.signedUrl },
+    data: {
+      imageId: reserved.data.id,
+      productId,
+      uploadUrl: ticket.uploadUrl,
+      fields: ticket.fields,
+    },
   };
 }
 
@@ -199,16 +212,14 @@ export async function finalizeProductImageUpload(
   let image = found;
 
   if (image.status === "pending") {
-    const download = await supabase.storage
-      .from(PRODUCT_IMAGES_BUCKET)
-      .download(image.storage_path);
-    if (download.error || !download.data) {
-      log("download for verification failed", download.error);
+    const download = await downloadCloudinaryImage(image.storage_path);
+    if (!download.ok) {
+      log("download for verification failed", `HTTP ${download.status}`);
       await deleteImage(supabase, image);
       return fail("The upload didn't complete. Try again.");
     }
 
-    const bytes = new Uint8Array(await download.data.arrayBuffer());
+    const bytes = download.bytes;
     const problem = verifyBytes(bytes, image.mime_type);
     if (problem) {
       await deleteImage(supabase, image);
@@ -270,7 +281,7 @@ export async function finalizeProductImageUpload(
     }
   }
 
-  return { ok: true, data: await toAdminImage(supabase, image), message: "Image saved." };
+  return { ok: true, data: toAdminImage(image), message: "Image saved." };
 }
 
 // -----------------------------------------------------------------------------
@@ -327,14 +338,14 @@ export type ProductImageCleanupResult = {
 
 /**
  * Removes leftovers of failed or abandoned uploads older than `graceHours`:
- * expired pending rows, verified images no product uses, and files with no
- * row. Rows are deleted one by one so that the foreign key still protects an
- * image a product started using in the meantime; its file is then kept.
+ * expired pending rows and verified images no product uses, along with their
+ * Cloudinary assets. Rows are deleted one by one so that the foreign key still
+ * protects an image a product started using in the meantime.
  */
 export async function cleanupOrphanedProductImages(
   options: { graceHours?: number; limit?: number } = {},
 ): Promise<ProductImageCleanupResult> {
-  const graceHours = Math.max(options.graceHours ?? 24, 3); // > signed upload URL lifetime (2 h)
+  const graceHours = Math.max(options.graceHours ?? 24, 3);
   const admin = createAdminClient();
 
   const { data, error } = await admin.rpc("find_orphaned_product_images", {
@@ -363,13 +374,12 @@ export async function cleanupOrphanedProductImages(
     paths.push(orphan.storage_path);
   }
 
-  for (let i = 0; i < paths.length; i += 100) {
-    const removed = await admin.storage.from(PRODUCT_IMAGES_BUCKET).remove(paths.slice(i, i + 100));
-    if (removed.error) {
-      log("cleanup file delete failed", removed.error);
-      result.failures += 1;
-    } else {
-      result.filesDeleted += removed.data.length;
+  if (paths.length > 0) {
+    const removed = await deleteCloudinaryImages(paths);
+    result.filesDeleted += removed.deleted;
+    if (removed.errors.length > 0) {
+      log("cleanup cloudinary delete failed", removed.errors.join("; "));
+      result.failures += removed.errors.length;
     }
   }
 

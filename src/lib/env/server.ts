@@ -17,6 +17,12 @@ const serverEnvSchema = z.object({
   META_WEBHOOK_VERIFY_TOKEN: optionalString,
 
   CRON_SECRET: optionalString,
+
+  // Cloudinary storage for product images (server-only).
+  CLOUDINARY_CLOUD_NAME: optionalString,
+  CLOUDINARY_API_KEY: optionalString,
+  CLOUDINARY_API_SECRET: optionalString,
+  CLOUDINARY_FOLDER: optionalString,
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -37,6 +43,10 @@ export function getServerEnv(): ServerEnv {
     META_APP_SECRET: process.env.META_APP_SECRET,
     META_WEBHOOK_VERIFY_TOKEN: process.env.META_WEBHOOK_VERIFY_TOKEN,
     CRON_SECRET: process.env.CRON_SECRET,
+    CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
+    CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
+    CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+    CLOUDINARY_FOLDER: process.env.CLOUDINARY_FOLDER,
   });
 
   if (!parsed.success) {

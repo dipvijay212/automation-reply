@@ -40,7 +40,12 @@ export function ProductGrid({
                 {product.name}
               </Link>
             </h3>
-            <VerifiedPrice product={product} />
+            <div className="space-y-0.5">
+              <VerifiedPrice product={product} />
+              <p className="text-[11px] leading-4 text-muted">
+                Check latest price on the retailer&apos;s site.
+              </p>
+            </div>
             <div className="relative z-10 mt-auto pt-1">
               <ShopButtons product={product} />
             </div>

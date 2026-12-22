@@ -10,9 +10,9 @@ import type { ActionResult } from "@/types/action";
 
 /**
  * Server Actions for the admin image manager. Each one re-checks the admin
- * session (the DAL); the database checks again with RLS and storage policies.
- * File bytes never pass through these actions: the browser uploads straight
- * to Supabase Storage with the signed URL from `startProductImageUpload`.
+ * session (the DAL); the database checks again with RLS. File bytes never pass
+ * through these actions: the browser uploads straight to Cloudinary with the
+ * signed upload fields from `startProductImageUpload`.
  */
 
 const invalid: ActionResult<never> = { ok: false, error: "Invalid request." };

@@ -4,8 +4,18 @@ import { toIstDate, todayIst } from "@/lib/products/price-verification";
 
 import { createFakeClient, type Query } from "../support/fake-supabase-db";
 
-const mocks = vi.hoisted(() => ({ user: null as unknown }));
+const mocks = vi.hoisted(() => ({
+  user: null as unknown,
+  cloudinary: {
+    createCloudinarySignedDeliveryUrl: vi.fn((path: string) => `https://signed.test/${path}`),
+    deleteCloudinaryImages: vi.fn(async (paths: string[]) => ({
+      deleted: paths.length,
+      errors: [],
+    })),
+  },
+}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => mocks.user }));
+vi.mock("@/lib/cloudinary/server", () => mocks.cloudinary);
 
 const service = await import("@/services/products.service");
 const { productListParamsSchema } = await import("@/lib/validations/products");
@@ -252,13 +262,14 @@ describe("archive, duplicate and delete", () => {
     });
     const result = await service.deleteProduct(ID);
     expect(result).toMatchObject({ ok: false, error: expect.stringMatching(message) });
-    expect(client.bucket.remove).not.toHaveBeenCalled();
+    expect(mocks.cloudinary.deleteCloudinaryImages).not.toHaveBeenCalled();
   });
 
   it("deletes the image files after the product", async () => {
+    mocks.cloudinary.deleteCloudinaryImages.mockClear();
     client.rpc.mockResolvedValueOnce({ data: ["products/x/y.webp"] as never, error: null });
     expect(await service.deleteProduct(ID)).toMatchObject({ ok: true });
-    expect(client.bucket.remove).toHaveBeenCalledWith(["products/x/y.webp"]);
+    expect(mocks.cloudinary.deleteCloudinaryImages).toHaveBeenCalledWith(["products/x/y.webp"]);
   });
 
   it("lists active automations before archiving", async () => {

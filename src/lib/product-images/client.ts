@@ -94,21 +94,18 @@ export class UploadError extends Error {
 }
 
 /**
- * PUTs a file to a Supabase Storage signed upload URL. Uses XMLHttpRequest
- * because fetch() can't report upload progress.
+ * POSTs a file directly to Cloudinary using the server-signed form fields.
+ * Uses XMLHttpRequest because fetch() can't report upload progress.
  */
-export function uploadToSignedUrl(
-  signedUrl: string,
+export function uploadToCloudinary(
+  uploadUrl: string,
+  fields: Record<string, string>,
   body: Blob,
-  contentType: string,
   options: { onProgress?: (fraction: number) => void; signal?: AbortSignal } = {},
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("PUT", signedUrl);
-    xhr.setRequestHeader("content-type", contentType);
-    xhr.setRequestHeader("cache-control", "max-age=31536000");
-    xhr.setRequestHeader("x-upsert", "false");
+    xhr.open("POST", uploadUrl);
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) options.onProgress?.(event.loaded / event.total);
@@ -119,7 +116,7 @@ export function uploadToSignedUrl(
         resolve();
         return;
       }
-      reject(new UploadError(describeStorageError(xhr.status, xhr.responseText)));
+      reject(new UploadError(describeCloudinaryError(xhr.status, xhr.responseText)));
     };
     xhr.onerror = () =>
       reject(
@@ -137,19 +134,29 @@ export function uploadToSignedUrl(
       return;
     }
     options.signal?.addEventListener("abort", () => xhr.abort(), { once: true });
-    xhr.send(body);
+
+    const form = new FormData();
+    for (const [key, value] of Object.entries(fields)) {
+      form.append(key, value);
+    }
+    form.append("file", body);
+    xhr.send(form);
   });
 }
 
-function describeStorageError(status: number, body: string): string {
-  if (status === 413 || /maximum allowed size|too large/i.test(body)) {
-    return "The file is larger than storage allows.";
+function describeCloudinaryError(status: number, body: string): string {
+  if (status === 413 || /file size too large|maximum/i.test(body)) {
+    return "The file is larger than Cloudinary allows.";
   }
-  if (/mime type|invalid_mime_type/i.test(body)) return "Storage rejected this file type.";
-  if (status === 400 && /expired|signature|jwt/i.test(body)) {
-    return "The upload link expired. Try again.";
+  if (/image file format|unsupported|invalid image/i.test(body)) {
+    return "Cloudinary rejected this file type.";
   }
-  if (status === 409) return "This upload was already completed. Refresh the page.";
-  if (status >= 500) return "Storage is unavailable right now. Try again in a moment.";
+  if (status === 401 || /invalid signature|stale request/i.test(body)) {
+    return "The upload signature expired or is invalid. Try again.";
+  }
+  if (status === 400 && /already exists|overwrite/i.test(body)) {
+    return "This upload was already completed. Refresh the page.";
+  }
+  if (status >= 500) return "Cloudinary is unavailable right now. Try again in a moment.";
   return `The upload was rejected (HTTP ${status}). Try again.`;
 }

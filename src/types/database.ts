@@ -1283,6 +1283,10 @@ export type Database = {
         Args: never;
         Returns: { categories: string[]; retailers: string[] }[];
       };
+      is_published_product_image: {
+        Args: { p_name: string };
+        Returns: boolean;
+      };
       get_published_product: {
         Args: { p_code: string };
         Returns: {

@@ -207,19 +207,27 @@ export function ProductImageManager({
         />
         {transferring ? <UploadProgress phase={phase} progress={progress} /> : null}
         {picked ? (
-          <div className="flex flex-wrap gap-2">
-            <Button
-              onClick={() => void upload()}
-              loading={transferring}
-              disabled={problem !== null || phase === "removing"}
-            >
-              <ImagePlus className="size-4" aria-hidden />
-              {image ? "Replace image" : "Upload image"}
-            </Button>
-            {phase === "uploading" ? (
-              <Button variant="secondary" onClick={() => abortRef.current?.abort()}>
-                Cancel upload
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Button
+                onClick={() => void upload()}
+                loading={transferring}
+                disabled={problem !== null || phase === "removing"}
+              >
+                <ImagePlus className="size-4" aria-hidden />
+                {image ? "Replace image" : "Upload image"}
               </Button>
+              {phase === "uploading" ? (
+                <Button variant="secondary" onClick={() => abortRef.current?.abort()}>
+                  Cancel upload
+                </Button>
+              ) : null}
+            </div>
+            {!transferring ? (
+              <p className="text-xs text-muted">
+                Click &ldquo;{image ? "Replace image" : "Upload image"}&rdquo; to save this image.
+                &ldquo;Save changes&rdquo; below only updates product details.
+              </p>
             ) : null}
           </div>
         ) : null}

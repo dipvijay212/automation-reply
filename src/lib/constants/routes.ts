@@ -5,6 +5,7 @@ export const routes = {
   shopProduct: (code: string) => `/shop/${encodeURIComponent(code)}`,
   privacy: "/privacy",
   terms: "/terms",
+  affiliateDisclosure: "/affiliate-disclosure",
   dataDeletion: "/data-deletion",
 
   login: "/login",

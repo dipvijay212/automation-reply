@@ -4,7 +4,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { AffiliateDisclosure } from "@/components/shop/affiliate-disclosure";
 import { ClickCounter } from "@/components/shop/click-counter";
 import { ProductGrid } from "@/components/shop/product-grid";
 import { ShopFilters } from "@/components/shop/shop-filters";
@@ -47,7 +46,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/shop">): Pr
 
 export default function ShopPage({ searchParams }: PageProps<"/shop">) {
   return (
-    <div className="flex flex-col gap-6 py-4 sm:py-8">
+    <div className="flex flex-col gap-4 py-4 sm:gap-5 sm:py-6">
       <Suspense fallback={<ProductGridSkeleton />}>
         <Shop searchParams={searchParams} />
       </Suspense>
@@ -112,7 +111,6 @@ async function Results({ params }: { params: ShopParams }) {
   const featuredProducts = featured?.products ?? [];
   return (
     <>
-      <AffiliateDisclosure products={[...featuredProducts, ...list.products]} />
       {featuredProducts.length > 0 ? (
         <section aria-labelledby="featured" className="flex flex-col gap-3">
           <h2 id="featured" className="text-lg font-semibold">
@@ -122,17 +120,28 @@ async function Results({ params }: { params: ShopParams }) {
         </section>
       ) : null}
       <section aria-labelledby="products" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="products" className="text-lg font-semibold">
-            {filtered
-              ? `${list.total} ${list.total === 1 ? "product" : "products"} found`
-              : "Latest products"}
-          </h2>
-          {filtered ? (
-            <Link href={routes.shop} className="text-sm font-medium text-brand hover:underline">
-              Clear search and filters
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="products" className="text-lg font-semibold">
+              {filtered
+                ? `${list.total} ${list.total === 1 ? "product" : "products"} found`
+                : "Latest products"}
+            </h2>
+            {filtered ? (
+              <Link href={routes.shop} className="text-sm font-medium text-brand hover:underline">
+                Clear search and filters
+              </Link>
+            ) : null}
+          </div>
+          <p className="text-xs leading-5 text-muted sm:text-sm">
+            Affiliate links — we may earn a commission at no extra cost to you.{" "}
+            <Link
+              href={routes.affiliateDisclosure}
+              className="font-medium text-brand underline underline-offset-4 hover:opacity-80"
+            >
+              Affiliate disclosure
             </Link>
-          ) : null}
+          </p>
         </div>
         <ProductGrid products={list.products} eagerImages={featuredProducts.length > 0 ? 0 : 2} />
       </section>

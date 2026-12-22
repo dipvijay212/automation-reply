@@ -1,5 +1,6 @@
 import "server-only";
 
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
@@ -25,6 +26,9 @@ export type { AdminSession, AuthStatus } from "./status";
  * shows "try again" instead of wrongly signing the admin out.
  */
 export const getAuthStatus = cache(async (): Promise<AuthStatus> => {
+  // With Cache Components + Partial Prefetching, cookies() can resolve during
+  // runtime prerendering, before Supabase's getClaims() calls Date.now().
+  await io();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
   if (error && isTransientAuthError(error)) {

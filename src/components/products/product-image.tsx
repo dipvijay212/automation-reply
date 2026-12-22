@@ -6,9 +6,10 @@ import { cn } from "@/lib/utils/cn";
 import type { PublishedProduct } from "@/lib/validations/shop";
 
 /**
- * A published product's image for public pages: only uploads from the
- * `product-images` bucket, for which an admin confirmed the usage rights.
- * Resized by Next.js Image Optimization (disable with IMAGE_OPTIMIZATION=off).
+ * A published product's image for public pages: only uploads stored in
+ * Cloudinary and tracked in `product_images`, for which an admin confirmed the
+ * usage rights. Resized by Next.js Image Optimization (disable with
+ * IMAGE_OPTIMIZATION=off).
  *
  * Fills its parent: give the parent a size or aspect ratio and `relative`.
  */

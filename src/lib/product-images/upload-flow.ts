@@ -9,15 +9,15 @@ import {
   completeProductImageUpload,
   startProductImageUpload,
 } from "./actions";
-import { UploadError, uploadToSignedUrl, type PreparedImage } from "./client";
+import { UploadError, uploadToCloudinary, type PreparedImage } from "./client";
 
 export type ProductImageUploadResult =
   ActionResult<AdminProductImage> | { ok: false; error: string; aborted: true };
 
 /**
- * The whole upload of one product image: reserve (signed URL) → PUT straight
- * to Storage with progress → server verification and attach. A failed or
- * cancelled transfer releases its reservation and any partial file.
+ * The whole upload of one product image: reserve (signed Cloudinary fields) →
+ * POST straight to Cloudinary with progress → server verification and attach. A
+ * failed or cancelled transfer releases its reservation and any partial file.
  */
 export async function uploadProductImage({
   productId,
@@ -45,7 +45,10 @@ export async function uploadProductImage({
   if (!ticket.ok) return ticket;
 
   try {
-    await uploadToSignedUrl(ticket.data.signedUrl, image.blob, image.type, { onProgress, signal });
+    await uploadToCloudinary(ticket.data.uploadUrl, ticket.data.fields, image.blob, {
+      onProgress,
+      signal,
+    });
   } catch (cause) {
     void callAction(() => cancelProductImageUpload({ imageId: ticket.data.imageId }));
     if (cause instanceof UploadError && cause.aborted) {

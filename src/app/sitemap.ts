@@ -12,7 +12,12 @@ const MAX_PAGES = 490;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
   const site = getSiteUrl();
-  const entries: MetadataRoute.Sitemap = [routes.home, routes.privacy].map((path) => ({
+  const entries: MetadataRoute.Sitemap = [
+    routes.home,
+    routes.affiliateDisclosure,
+    routes.privacy,
+    routes.terms,
+  ].map((path) => ({
     url: `${site}${path}`,
   }));
   if (!(await getPublicPage()).enabled) return entries;

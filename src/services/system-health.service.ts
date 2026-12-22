@@ -2,6 +2,7 @@ import "server-only";
 
 import { connection } from "next/server";
 
+import { pingCloudinary } from "@/lib/cloudinary/server";
 import { SETTING_KEYS } from "@/lib/constants/domain";
 import {
   CONNECTION_STATES,
@@ -460,15 +461,29 @@ export async function getSystemHealthReport(): Promise<SystemHealthReport> {
     configCheck("admin", "Admin account", ["ADMIN_EMAIL"], true),
     configCheck("site-url", "Public site URL", ["NEXT_PUBLIC_SITE_URL"], false),
     configCheck("cron", "Scheduled jobs secret", ["CRON_SECRET"], false),
+    configCheck(
+      "cloudinary",
+      "Cloudinary product images",
+      ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"],
+      true,
+    ),
   ];
 
-  const [reachability, dbRes, igConn, callsCheck, storageCheck] = await Promise.all([
+  const [reachability, dbRes, igConn, callsCheck, storageCheck, cloudinaryPing] = await Promise.all([
     supabaseReachability(),
     databaseConnectivity(),
     getInstagramConnection().catch(() => ({ state: "disconnected" as const, usable: false, account: null })),
     edgeFunctionCalls(),
     storageUsageCheck(),
+    pingCloudinary(),
   ]);
+
+  const cloudinaryCheck: HealthCheck = {
+    id: "cloudinary-connection",
+    label: "Cloudinary connection",
+    state: cloudinaryPing.ok ? "ok" : "error",
+    detail: cloudinaryPing.detail,
+  };
 
   const details = dbRes.details;
   const rateLimit = await rateLimitCheck(igConn.account, details);
@@ -476,6 +491,7 @@ export async function getSystemHealthReport(): Promise<SystemHealthReport> {
   const checks: HealthCheck[] = [
     dbRes.check,
     reachability,
+    cloudinaryCheck,
     instagramTokenCheck(igConn),
     webhookStatusCheck(igConn.account, details),
     queueStatusCheck(details),

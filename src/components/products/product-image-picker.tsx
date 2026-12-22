@@ -15,6 +15,8 @@ import {
   type PreparedImage,
 } from "@/lib/product-images/client";
 import {
+  COMPRESSION_MAX_EDGE,
+  COMPRESSION_SKIP_BELOW_BYTES,
   PRODUCT_IMAGE_ACCEPT,
   PRODUCT_IMAGE_EXTENSIONS,
   formatBytes,
@@ -96,6 +98,11 @@ export function ProductImagePicker({
     latest.current = value;
   });
 
+  function commit(next: PickedImage | null) {
+    latest.current = next;
+    onChange(next);
+  }
+
   // Release each preview URL when it's replaced or the picker unmounts.
   const previewUrl = value?.previewUrl;
   useEffect(
@@ -126,17 +133,22 @@ export function ProductImagePicker({
         return;
       }
       const original: PreparedImage = { blob: file, ...info, compressed: false };
-      onChange({
+      const skipCompression =
+        file.size <= COMPRESSION_SKIP_BELOW_BYTES &&
+        Math.max(info.width, info.height) <= COMPRESSION_MAX_EDGE;
+      commit({
         file,
         previewUrl: URL.createObjectURL(file),
         original,
-        compressed: null,
+        compressed: skipCompression ? original : null,
         optimize: true,
         rightsConfirmed: false,
       });
+      if (skipCompression) return;
+
       const compressed = await compressImage(file, info).catch(() => original);
       const current = latest.current;
-      if (current?.file === file) onChange({ ...current, compressed });
+      if (current?.file === file) commit({ ...current, compressed });
     } catch {
       setError("Couldn't read that file. Try another one.");
     } finally {
@@ -213,7 +225,7 @@ export function ProductImagePicker({
             size="icon-sm"
             className="absolute top-2 right-2"
             aria-label="Remove selected image"
-            onClick={() => onChange(null)}
+            onClick={() => commit(null)}
           >
             <X className="size-4" aria-hidden />
           </Button>
@@ -233,7 +245,7 @@ export function ProductImagePicker({
       <Switch
         size="sm"
         checked={value.optimize}
-        onCheckedChange={(optimize) => onChange({ ...value, optimize })}
+        onCheckedChange={(optimize) => commit({ ...value, optimize })}
         disabled={disabled}
         label="Optimize before upload"
         description="Resizes to at most 2000 px, converts to WebP where the browser supports it, and strips metadata such as location."
@@ -246,7 +258,7 @@ export function ProductImagePicker({
           className="mt-0.5 size-4 accent-brand"
           checked={value.rightsConfirmed}
           disabled={disabled}
-          onChange={(e) => onChange({ ...value, rightsConfirmed: e.target.checked })}
+          onChange={(e) => commit({ ...value, rightsConfirmed: e.target.checked })}
         />
         <label htmlFor={rightsId}>
           I own this image or am authorised to use it for this product (for example, the

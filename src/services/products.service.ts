@@ -3,7 +3,10 @@ import "server-only";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { PRODUCT_IMAGES_BUCKET } from "@/lib/product-images/config";
+import {
+  createCloudinarySignedDeliveryUrl,
+  deleteCloudinaryImages,
+} from "@/lib/cloudinary/server";
 import { toIstDate, todayIst, verificationTimestamp } from "@/lib/products/price-verification";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -49,8 +52,6 @@ export type ProductDetail = {
   clickCount: number;
   priceVerificationIntervalDays: number;
 };
-
-const THUMBNAIL_SECONDS = 60 * 60;
 
 // -----------------------------------------------------------------------------
 // Errors
@@ -129,21 +130,12 @@ export async function searchProducts(params: ProductListParams): Promise<Product
   if (data.length === 0 && params.page > 1) return searchProducts({ ...params, page: 1 });
 
   const total = Number(data[0]?.total_count ?? 0);
-  const paths = data.map((row) => row.image_path).filter((p): p is string => Boolean(p));
-  const signed = new Map<string, string>();
-  if (paths.length > 0) {
-    const { data: urls } = await supabase.storage
-      .from(PRODUCT_IMAGES_BUCKET)
-      .createSignedUrls(paths, THUMBNAIL_SECONDS);
-    for (const url of urls ?? []) {
-      if (url.path && url.signedUrl) signed.set(url.path, url.signedUrl);
-    }
-  }
 
   return {
     rows: data.map(({ total_count: _total, ...row }) => ({
       ...row,
-      thumbnailUrl: (row.image_path && signed.get(row.image_path)) || row.image_url,
+      thumbnailUrl:
+        (row.image_path && createCloudinarySignedDeliveryUrl(row.image_path)) || row.image_url,
     })),
     total,
     page: params.page,
@@ -371,11 +363,12 @@ export async function deleteProduct(id: string): Promise<ActionResult> {
   const { data: paths, error } = await supabase.rpc("delete_product", { p_id: id });
   if (error) return productDbError(error, "Could not delete the product. Try again.");
 
-  // Rows are gone (cascade); remove the files. Failures are swept by the
-  // product image cleanup job ("missing_row").
+  // Rows are gone (cascade); remove the assets from Cloudinary.
   if (paths && paths.length > 0) {
-    const removed = await supabase.storage.from(PRODUCT_IMAGES_BUCKET).remove(paths);
-    if (removed.error) log("image file delete failed (cleanup job will retry)", removed.error);
+    const removed = await deleteCloudinaryImages(paths);
+    if (removed.errors.length > 0) {
+      log("cloudinary image delete failed", removed.errors.join("; "));
+    }
   }
   return { ok: true, data: undefined, message: "Product deleted." };
 }
