@@ -11,6 +11,10 @@ import {
   REQUIRED_PERMISSIONS,
   createMetaClient,
 } from "../../supabase/functions/_shared/instagram/meta.ts";
+import {
+  POLL_SOURCE,
+  handlePollComments,
+} from "../../supabase/functions/_shared/instagram/poll-comments.ts";
 import { handleRefreshToken } from "../../supabase/functions/_shared/instagram/refresh-token.ts";
 import { parseSiteUrl } from "../../supabase/functions/_shared/instagram/site-url.ts";
 import { handleTestReply } from "../../supabase/functions/_shared/instagram/test-reply.ts";
@@ -82,6 +86,8 @@ beforeEach(() => {
       username: "deal_khoj212",
     })),
     acceptEvents: vi.fn(async () => undefined),
+    listPollMedia: vi.fn(async () => []),
+    knownEventKeys: vi.fn(async () => []),
     claimComments: vi.fn(async () => []),
     loadCommentContext: vi.fn(async () => {
       throw new Error("not used");
@@ -384,13 +390,40 @@ describe("comment retrieval and test replies", () => {
   it("retrieves media comments via graph.facebook.com", async () => {
     answers["graph.facebook.com/v27.0/18153307615605557/comments"] = {
       body: {
-        data: [{ id: "c_1", text: "LINK", timestamp: "2026-12-20T08:00:00+0000", username: "buyer" }],
+        data: [
+          {
+            id: "c_1",
+            text: "LINK",
+            timestamp: "2026-12-20T08:00:00+0000",
+            username: "buyer",
+            from: { id: "555", username: "buyer" },
+          },
+          { id: "c_2", text: "hi", timestamp: "2026-12-20T09:00:00+0000", username: "other" },
+        ],
       },
     };
     const comments = await deps.meta.getMediaComments("18153307615605557", TOKEN, 10);
     expect(comments).toEqual([
-      { id: "c_1", text: "LINK", timestamp: "2026-12-20T08:00:00+0000", username: "buyer" },
+      {
+        id: "c_1",
+        text: "LINK",
+        timestamp: "2026-12-20T08:00:00+0000",
+        username: "buyer",
+        fromId: "555",
+        parentId: null,
+      },
+      {
+        id: "c_2",
+        text: "hi",
+        timestamp: "2026-12-20T09:00:00+0000",
+        username: "other",
+        fromId: null,
+        parentId: null,
+      },
     ]);
+    expect(calls[0]!.url.searchParams.get("fields")).toBe(
+      "id,text,timestamp,username,from,parent_id",
+    );
   });
 
   it("sends one fixed private reply without a link and records Meta IDs", async () => {
@@ -498,6 +531,105 @@ describe("connection lifecycle (Unified Login System User)", () => {
     expect((await handleDisconnect(post({}), deps)).status).toBe(200);
     expect(store.disconnect).toHaveBeenCalledOnce();
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("comment polling", () => {
+  const REEL = "18153307615605557";
+  const OTHER = "18087321725396693";
+  const cron = (secret = "cron-secret") =>
+    new Request("https://fn.test", { method: "POST", headers: { "x-cron-secret": secret } });
+  const stored = () => store.acceptEvents.mock.calls[0]![0];
+
+  beforeEach(() => {
+    store.listPollMedia.mockResolvedValue([REEL, OTHER]);
+    answers[`graph.facebook.com/v27.0/${REEL}/comments`] = {
+      body: {
+        data: [
+          {
+            id: "c_new",
+            text: "Link",
+            timestamp: "2026-12-17T09:50:00+0000",
+            from: { id: "555", username: "buyer" },
+          },
+          {
+            id: "c_known",
+            text: "price",
+            timestamp: "2026-12-17T09:00:00+0000",
+            from: { id: "556", username: "seen" },
+          },
+          {
+            id: "c_own",
+            text: "Thanks!",
+            timestamp: "2026-12-17T09:55:00+0000",
+            from: { id: IG_ID, username: "deal_khoj212" },
+          },
+          // Older than Meta's 7 days for private replies.
+          { id: "c_old", text: "link", timestamp: "2026-12-09T09:00:00+0000", username: "late" },
+        ],
+      },
+    };
+    answers[`graph.facebook.com/v27.0/${OTHER}/comments`] = { body: { data: [] } };
+    store.knownEventKeys.mockImplementation(async (keys) =>
+      keys.filter((key) => key === `comment:${IG_ID}:c_known`),
+    );
+  });
+
+  it("accepts only Cron", async () => {
+    expect((await handlePollComments(cron("wrong"), deps)).status).toBe(401);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("stores new comments like webhook deliveries and answers them", async () => {
+    const response = await handlePollComments(cron(), deps);
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toMatchObject({ posts: 2, comments: 3, stored: 2 });
+
+    expect(store.knownEventKeys).toHaveBeenCalledWith([
+      `comment:${IG_ID}:c_new`,
+      `comment:${IG_ID}:c_known`,
+      `comment:${IG_ID}:c_own`,
+    ]);
+    const [fresh, own] = stored();
+    expect(fresh).toMatchObject({
+      field: "comments",
+      account_id: "acc",
+      ig_entry_id: IG_ID,
+      dedupe_key: `comment:${IG_ID}:c_new`,
+      occurred_at: "2026-12-17T09:50:00.000Z",
+      ignored: null,
+      payload: {
+        signed_with: POLL_SOURCE,
+        value: {
+          id: "c_new",
+          text: "Link",
+          from: { id: "555", username: "buyer" },
+          media: { id: REEL },
+        },
+      },
+    });
+    expect(own).toMatchObject({ reason_code: "own_comment", payload: { value: { id: "c_own" } } });
+    // The worker ran for the comment that may get a reply.
+    expect(store.claimComments).toHaveBeenCalled();
+    expect(calls.every((c) => c.url.host === "graph.facebook.com")).toBe(true);
+  });
+
+  it("stores nothing when every comment is known, and needs a connected account", async () => {
+    store.knownEventKeys.mockImplementation(async (keys) => keys);
+    expect((await handlePollComments(cron(), deps)).status).toBe(200);
+    expect(store.acceptEvents).not.toHaveBeenCalled();
+    expect(store.claimComments).not.toHaveBeenCalled();
+
+    calls = [];
+    store.getWebhookAccount.mockResolvedValue(null);
+    expect((await handlePollComments(cron(), deps)).status).toBe(200);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("reports Meta's refusal instead of storing a partial result", async () => {
+    answers[`graph.facebook.com/v27.0/${REEL}/comments`] = metaError(10, "Permission denied", 403);
+    expect((await handlePollComments(cron(), deps)).status).toBe(502);
+    expect(store.acceptEvents).not.toHaveBeenCalled();
   });
 });
 

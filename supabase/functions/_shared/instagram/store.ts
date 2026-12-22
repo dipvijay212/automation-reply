@@ -185,6 +185,21 @@ export function createStore(url: string, secretKey: string): Store {
     async acceptEvents(events) {
       check("store events", await db.rpc("accept_webhook_events", { p_events: events }));
     },
+    async listPollMedia(accountId) {
+      const rows = check(
+        "list media to poll",
+        await db.rpc("list_comment_poll_media", { p_account_id: accountId }),
+      );
+      return ((rows ?? []) as { ig_media_id: string }[]).map((row) => row.ig_media_id);
+    },
+    async knownEventKeys(keys) {
+      if (keys.length === 0) return [];
+      const rows = check(
+        "find stored events",
+        await db.from("webhook_events").select("dedupe_key").in("dedupe_key", keys),
+      );
+      return (rows ?? []).map((row: { dedupe_key: string }) => row.dedupe_key);
+    },
     async claimComments() {
       const rows = check("claim comments", await db.rpc("claim_webhook_events", { p_limit: 10 }));
       return (rows ?? []).map((row: ClaimedEvent) => {

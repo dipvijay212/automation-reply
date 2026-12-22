@@ -1,0 +1,9 @@
+# Never upload local secrets or build output; Vercel gets env vars from the project settings.
+.env*
+!.env.example
+supabase/functions/.env
+supabase/.temp
+.next
+node_modules
+coverage
+*.tsbuildinfo

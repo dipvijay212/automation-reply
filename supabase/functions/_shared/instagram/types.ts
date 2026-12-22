@@ -76,6 +76,10 @@ export type Store = {
   getWebhookAccount(): Promise<WebhookAccount | null>;
   /** Stores and queues all events in one transaction; repeats are only counted. */
   acceptEvents(events: AcceptedEvent[]): Promise<void>;
+  /** Media IDs whose comments the poller reads: posts with automations, then the newest. */
+  listPollMedia(accountId: string): Promise<string[]>;
+  /** The given dedupe keys that are already stored. */
+  knownEventKeys(keys: string[]): Promise<string[]>;
   /** Comments waiting to be handled, each given to one worker. */
   claimComments(): Promise<QueuedComment[]>;
   loadCommentContext(comment: QueuedComment): Promise<CommentContext>;

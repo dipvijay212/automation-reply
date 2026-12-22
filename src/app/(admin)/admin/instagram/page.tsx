@@ -189,7 +189,11 @@ export default async function InstagramPage({ searchParams }: PageProps<"/admin/
                     {comment.text ? <p className="break-words">{comment.text}</p> : null}
                     {comment.note ? <p className="text-xs">{comment.note}</p> : null}
                     {comment.signedWith ? (
-                      <p className="text-xs">Signature matched {comment.signedWith}</p>
+                      <p className="text-xs">
+                        {comment.signedWith === "comment_polling"
+                          ? "Found by checking the post's comments (no webhook)"
+                          : `Signature matched ${comment.signedWith}`}
+                      </p>
                     ) : null}
                     {usable && comment.status === "received" ? (
                       <TestReplyButton eventId={comment.id} username={comment.username} />

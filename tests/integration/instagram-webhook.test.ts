@@ -359,6 +359,7 @@ it("only skips the Supabase JWT where the caller can't have one", () => {
     "health", // cron secret
     "instagram-callback", // single-use OAuth state
     "instagram-webhook", // Meta's signature
+    "poll-instagram-comments", // cron secret
     "refresh-instagram-token", // cron secret or admin JWT
     "send-private-reply", // cron secret
   ]);

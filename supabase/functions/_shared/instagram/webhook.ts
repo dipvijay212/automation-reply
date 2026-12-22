@@ -203,6 +203,55 @@ function parseComment(
   };
 }
 
+/**
+ * A comment read from the Graph API instead of delivered by a webhook, in the
+ * same shape and with the same identity, so a later webhook delivery of it is
+ * only counted as a repeat.
+ */
+export function polledComment(
+  accountIgId: string,
+  mediaId: string,
+  item: {
+    id: string;
+    text: string | null;
+    timestamp: string | null;
+    username: string | null;
+    fromId: string | null;
+    parentId: string | null;
+  },
+): ParsedEvent | null {
+  if (!GRAPH_ID.test(accountIgId) || !GRAPH_ID.test(mediaId) || !COMMENT_ID.test(item.id)) {
+    return null;
+  }
+  const fromId = graphId(item.fromId);
+  const fromUsername = clean(item.username, 100);
+  return {
+    field: "comments",
+    entryId: accountIgId,
+    accountIgId,
+    fromId,
+    fromUsername,
+    echo: false,
+    deleted: false,
+    identity: `comment:${accountIgId}:${item.id}`,
+    occurredAt: graphTime(item.timestamp),
+    value: {
+      id: item.id,
+      text: clean(item.text),
+      from: { id: fromId, username: fromUsername },
+      media: { id: mediaId, original_media_id: null, media_product_type: null },
+      parent_id: item.parentId && COMMENT_ID.test(item.parentId) ? item.parentId : null,
+    },
+  };
+}
+
+/** Graph API times look like 2026-12-22T09:37:22+0000. */
+export function graphTime(value: string | null): string | null {
+  if (!value) return null;
+  const ms = Date.parse(value.replace(/([+-]\d\d)(\d\d)$/, "$1:$2"));
+  return Number.isNaN(ms) ? null : new Date(ms).toISOString();
+}
+
 function parseMessaging(entryId: string, sentAt: unknown, item: Dict): ParsedEvent | null {
   const sender = graphId(dict(item.sender).id);
   const recipient = graphId(dict(item.recipient).id);
@@ -253,7 +302,7 @@ function parseMessaging(entryId: string, sentAt: unknown, item: Dict): ParsedEve
   };
 }
 
-async function toStored(
+export async function toStored(
   event: ParsedEvent,
   account: WebhookAccount,
   signedWith: string,

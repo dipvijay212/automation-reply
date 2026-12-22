@@ -52,6 +52,9 @@ export type MediaCommentItem = {
   text: string | null;
   timestamp: string | null;
   username: string | null;
+  /** The commenter's Instagram-scoped ID. */
+  fromId: string | null;
+  parentId: string | null;
 };
 
 export type DebugTokenResult = {
@@ -348,14 +351,14 @@ export function createMetaClient(config: {
       return { items: kept, skipped: items.length - kept.length, after, ...readUsage(headers) };
     },
 
-    /** Fetches recent comments on a specific media item. */
+    /** Fetches recent top-level comments on a specific media item, newest first. */
     async getMediaComments(
       igMediaId: string,
       accessToken: string,
       limit = 25,
     ): Promise<MediaCommentItem[]> {
       const url = query(`${graph}/${igMediaId}/comments`, {
-        fields: "id,text,timestamp,username",
+        fields: "id,text,timestamp,username,from,parent_id",
         limit: String(limit),
       });
       const { body } = await getWithToken(url, accessToken);
@@ -365,12 +368,17 @@ export function createMetaClient(config: {
       return body.data
         .filter(isDict)
         .filter((c) => typeof c.id === "string" && c.id !== "")
-        .map((c) => ({
-          id: String(c.id),
-          text: optional(c.text) ?? null,
-          timestamp: optional(c.timestamp) ?? null,
-          username: optional(c.username) ?? null,
-        }));
+        .map((c) => {
+          const from = isDict(c.from) ? c.from : {};
+          return {
+            id: String(c.id),
+            text: optional(c.text) ?? null,
+            timestamp: optional(c.timestamp) ?? null,
+            username: optional(from.username) ?? optional(c.username) ?? null,
+            fromId: optional(from.id) ?? null,
+            parentId: optional(c.parent_id) ?? null,
+          };
+        });
     },
 
     async subscribe(igUserId: string, fields: readonly string[], accessToken: string) {

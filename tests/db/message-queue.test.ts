@@ -277,11 +277,12 @@ describe("scheduling", () => {
       select private.schedule_jobs('https://ref.supabase.co', '${SECRET}')`),
   );
 
-  it("sets up three jobs without the secret in them, and can be repeated", async () => {
+  it("sets up four jobs without the secret in them, and can be repeated", async () => {
     const jobs = await t.rows<{ jobname: string; command: string }>(
       `select * from cron.job order by 1`,
     );
     expect(jobs.map((j) => j.jobname)).toEqual([
+      "poll-instagram-comments",
       "purge-webhook-events",
       "refresh-instagram-token",
       "send-private-reply",
