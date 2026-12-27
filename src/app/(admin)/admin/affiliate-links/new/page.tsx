@@ -11,6 +11,7 @@ import { routes } from "@/lib/constants/routes";
 import { listProductOptions } from "@/services/affiliate-links.service";
 
 export const metadata: Metadata = { title: "Add affiliate link" };
+export const instant = false;
 
 export default async function NewAffiliateLinkPage({
   searchParams,

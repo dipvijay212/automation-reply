@@ -9,6 +9,7 @@ import { routes } from "@/lib/constants/routes";
 import { getAutomation, getAutomationOptions } from "@/services/automations.service";
 
 export const metadata: Metadata = { title: "Edit automation" };
+export const instant = false;
 
 export default async function EditAutomationPage({
   params,

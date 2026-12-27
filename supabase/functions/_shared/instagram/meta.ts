@@ -13,6 +13,21 @@ export const REQUIRED_PERMISSIONS = [
   "instagram_manage_messages",
 ] as const;
 
+/** Extra Unified Login permission required for publishing Reels via Content Studio. */
+export const CONTENT_PUBLISH_PERMISSION = "instagram_content_publish" as const;
+
+export type PublishingLimitResult = {
+  quotaUsage: number;
+  quotaTotal: number;
+  quotaDurationSeconds: number;
+};
+
+export type ContainerStatusResult = {
+  id: string;
+  statusCode: "EXPIRED" | "ERROR" | "FINISHED" | "IN_PROGRESS" | "PUBLISHED" | string;
+  status: string | null;
+};
+
 export type MetaErrorDetails = {
   httpStatus: number;
   message: string;
@@ -181,14 +196,19 @@ export function createMetaClient(config: {
   const graph = `https://graph.facebook.com/${config.version}`;
 
   /** `secrets` are removed from error text: Meta can echo a bad token back. */
-  async function request(url: string, init: RequestInit, secrets: string[]) {
+  async function request(
+    url: string,
+    init: RequestInit,
+    secrets: string[],
+    timeoutMs = 15_000,
+  ) {
     const redact = (text: string) =>
       secrets.reduce((t, secret) => (secret ? t.replaceAll(secret, "[hidden]") : t), text);
 
     let response: Response;
     let body: unknown;
     try {
-      response = await config.fetch(url, { ...init, signal: AbortSignal.timeout(15_000) });
+      response = await config.fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
       body = JSON.parse(await response.text());
     } catch {
       // Never use the original error: its text contains the URL and token.
@@ -221,7 +241,7 @@ export function createMetaClient(config: {
   const getWithToken = (url: string, accessToken: string) =>
     request(url, { headers: { Authorization: `Bearer ${accessToken}` } }, [accessToken]);
 
-  const postJson = (url: string, body: unknown, accessToken: string) =>
+  const postJson = (url: string, body: unknown, accessToken: string, timeoutMs = 15_000) =>
     request(
       url,
       {
@@ -230,6 +250,7 @@ export function createMetaClient(config: {
         body: JSON.stringify(body),
       },
       [accessToken],
+      timeoutMs,
     );
 
   const query = (url: string, params: Record<string, string>) =>
@@ -426,6 +447,95 @@ export function createMetaClient(config: {
         accessToken,
       );
       return { messageId: id(body, "id"), usage: readUsage(headers) };
+    },
+
+    /** Reads the rolling 24-hour API publishing quota for an IG professional account. */
+    async getPublishingLimit(
+      igUserId: string,
+      accessToken: string,
+    ): Promise<PublishingLimitResult> {
+      const url = query(`${graph}/${igUserId}/content_publishing_limit`, {
+        fields: "config,quota_usage",
+      });
+      const { body } = await getWithToken(url, accessToken);
+      const data = unwrap(body);
+      const config = isDict(data.config) ? data.config : {};
+      return {
+        quotaUsage: Number(data.quota_usage) || 0,
+        quotaTotal: Number(config.quota_total) || 100,
+        quotaDurationSeconds: Number(config.quota_duration) || 86400,
+      };
+    },
+
+    /** Step 1 of Reel publishing: creates an async REELS media container from a public HTTPS video_url. */
+    async createReelContainer(
+      igUserId: string,
+      params: {
+        videoUrl: string;
+        caption?: string | null;
+        shareToFeed?: boolean;
+        thumbOffsetMs?: number | null;
+      },
+      accessToken: string,
+    ) {
+      const payload: Record<string, unknown> = {
+        media_type: "REELS",
+        video_url: params.videoUrl,
+        share_to_feed: params.shareToFeed ?? true,
+      };
+      if (params.caption && params.caption.trim() !== "") {
+        payload.caption = params.caption.slice(0, 2200);
+      }
+      if (typeof params.thumbOffsetMs === "number" && params.thumbOffsetMs >= 0) {
+        payload.thumb_offset = Math.round(params.thumbOffsetMs);
+      }
+      const { body, headers } = await postJson(`${graph}/${igUserId}/media`, payload, accessToken);
+      return { containerId: id(body, "id"), usage: readUsage(headers) };
+    },
+
+    /** Step 2 of Reel publishing: polls container processing status. */
+    async getContainerStatus(
+      containerId: string,
+      accessToken: string,
+    ): Promise<ContainerStatusResult> {
+      const url = query(`${graph}/${containerId}`, { fields: "status_code,status" });
+      const { body } = await getWithToken(url, accessToken);
+      const data = unwrap(body);
+      return {
+        id: optional(data.id) ?? containerId,
+        statusCode: optional(data.status_code) ?? "IN_PROGRESS",
+        status: optional(data.status) ?? null,
+      };
+    },
+
+    /** Step 3 of Reel publishing: publishes a FINISHED container to Instagram (60s timeout for Reels). */
+    async publishMedia(igUserId: string, creationId: string, accessToken: string) {
+      const { body, headers } = await postJson(
+        `${graph}/${igUserId}/media_publish`,
+        { creation_id: creationId },
+        accessToken,
+        60_000,
+      );
+      return { mediaId: id(body, "id"), usage: readUsage(headers) };
+    },
+
+    /** Fetches permanent metadata (permalink, timestamp, caption) for a newly published media ID. */
+    async getMediaDetails(igMediaId: string, accessToken: string) {
+      const url = query(`${graph}/${igMediaId}`, {
+        fields: "id,permalink,timestamp,caption",
+      });
+      const { body } = await getWithToken(url, accessToken);
+      const data = unwrap(body);
+      const link = https(data.permalink);
+      const permalink = link && /^https:\/\/(www\.)?instagram\.com\//.test(link) ? link : null;
+      const published = data.timestamp ? new Date(String(data.timestamp)) : null;
+      return {
+        igMediaId: id(data, "id"),
+        permalink,
+        publishedAt:
+          published && !Number.isNaN(published.getTime()) ? published.toISOString() : null,
+        caption: optional(data.caption)?.slice(0, 2200) ?? null,
+      };
     },
   };
 }

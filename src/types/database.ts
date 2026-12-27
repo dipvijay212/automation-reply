@@ -1034,6 +1034,233 @@ export type Database = {
           },
         ];
       };
+      reel_publish_logs: {
+        Row: {
+          created_at: string;
+          details: Json | null;
+          id: string;
+          message: string;
+          scheduled_reel_id: string;
+          status: string;
+          step: string;
+        };
+        Insert: {
+          created_at?: string;
+          details?: Json | null;
+          id?: string;
+          message: string;
+          scheduled_reel_id: string;
+          status?: string;
+          step: string;
+        };
+        Update: {
+          created_at?: string;
+          details?: Json | null;
+          id?: string;
+          message?: string;
+          scheduled_reel_id?: string;
+          status?: string;
+          step?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reel_publish_logs_scheduled_reel_id_fkey";
+            columns: ["scheduled_reel_id"];
+            isOneToOne: false;
+            referencedRelation: "scheduled_reels";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      scheduled_reels: {
+        Row: {
+          affiliate_link_id: string | null;
+          attempts: number;
+          auto_enable_automation: boolean;
+          automation_activation_error: string | null;
+          automation_activation_status: string;
+          automation_id: string | null;
+          automation_name: string | null;
+          caption: string | null;
+          cloudinary_bytes: number | null;
+          cloudinary_delete_after: string | null;
+          cloudinary_delete_attempts: number;
+          cloudinary_delete_error: string | null;
+          cloudinary_deleted_at: string | null;
+          cloudinary_delivery_type: string;
+          cloudinary_format: string | null;
+          cloudinary_public_id: string | null;
+          cloudinary_resource_type: string;
+          created_at: string;
+          created_by: string | null;
+          error_code: string | null;
+          hashtags: string[];
+          id: string;
+          ig_container_id: string | null;
+          ig_media_id: string | null;
+          instagram_account_id: string;
+          last_error: string | null;
+          locked_at: string | null;
+          match_mode: string;
+          max_attempts: number;
+          next_attempt_at: string | null;
+          permalink: string | null;
+          private_reply_template: string | null;
+          product_id: string | null;
+          public_reply_template: string | null;
+          publication_verified_at: string | null;
+          publish_started_at: string | null;
+          published_at: string | null;
+          published_reel_id: string | null;
+          scheduled_for: string | null;
+          share_to_feed: boolean;
+          status: string;
+          thumb_offset_ms: number | null;
+          title: string | null;
+          trigger_keywords: string[];
+          updated_at: string;
+          video_duration_sec: number | null;
+          video_height: number | null;
+          video_width: number | null;
+        };
+        Insert: {
+          affiliate_link_id?: string | null;
+          attempts?: number;
+          auto_enable_automation?: boolean;
+          automation_activation_error?: string | null;
+          automation_activation_status?: string;
+          automation_id?: string | null;
+          automation_name?: string | null;
+          caption?: string | null;
+          cloudinary_bytes?: number | null;
+          cloudinary_delete_after?: string | null;
+          cloudinary_delete_attempts?: number;
+          cloudinary_delete_error?: string | null;
+          cloudinary_deleted_at?: string | null;
+          cloudinary_delivery_type?: string;
+          cloudinary_format?: string | null;
+          cloudinary_public_id?: string | null;
+          cloudinary_resource_type?: string;
+          created_at?: string;
+          created_by?: string | null;
+          error_code?: string | null;
+          hashtags?: string[];
+          id?: string;
+          ig_container_id?: string | null;
+          ig_media_id?: string | null;
+          instagram_account_id: string;
+          last_error?: string | null;
+          locked_at?: string | null;
+          match_mode?: string;
+          max_attempts?: number;
+          next_attempt_at?: string | null;
+          permalink?: string | null;
+          private_reply_template?: string | null;
+          product_id?: string | null;
+          public_reply_template?: string | null;
+          publication_verified_at?: string | null;
+          publish_started_at?: string | null;
+          published_at?: string | null;
+          published_reel_id?: string | null;
+          scheduled_for?: string | null;
+          share_to_feed?: boolean;
+          status?: string;
+          thumb_offset_ms?: number | null;
+          title?: string | null;
+          trigger_keywords?: string[];
+          updated_at?: string;
+          video_duration_sec?: number | null;
+          video_height?: number | null;
+          video_width?: number | null;
+        };
+        Update: {
+          affiliate_link_id?: string | null;
+          attempts?: number;
+          auto_enable_automation?: boolean;
+          automation_activation_error?: string | null;
+          automation_activation_status?: string;
+          automation_id?: string | null;
+          automation_name?: string | null;
+          caption?: string | null;
+          cloudinary_bytes?: number | null;
+          cloudinary_delete_after?: string | null;
+          cloudinary_delete_attempts?: number;
+          cloudinary_delete_error?: string | null;
+          cloudinary_deleted_at?: string | null;
+          cloudinary_delivery_type?: string;
+          cloudinary_format?: string | null;
+          cloudinary_public_id?: string | null;
+          cloudinary_resource_type?: string;
+          created_at?: string;
+          created_by?: string | null;
+          error_code?: string | null;
+          hashtags?: string[];
+          id?: string;
+          ig_container_id?: string | null;
+          ig_media_id?: string | null;
+          instagram_account_id?: string;
+          last_error?: string | null;
+          locked_at?: string | null;
+          match_mode?: string;
+          max_attempts?: number;
+          next_attempt_at?: string | null;
+          permalink?: string | null;
+          private_reply_template?: string | null;
+          product_id?: string | null;
+          public_reply_template?: string | null;
+          publication_verified_at?: string | null;
+          publish_started_at?: string | null;
+          published_at?: string | null;
+          published_reel_id?: string | null;
+          scheduled_for?: string | null;
+          share_to_feed?: boolean;
+          status?: string;
+          thumb_offset_ms?: number | null;
+          title?: string | null;
+          trigger_keywords?: string[];
+          updated_at?: string;
+          video_duration_sec?: number | null;
+          video_height?: number | null;
+          video_width?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "scheduled_reels_affiliate_link_product_fkey";
+            columns: ["affiliate_link_id", "product_id"];
+            isOneToOne: false;
+            referencedRelation: "affiliate_links";
+            referencedColumns: ["id", "product_id"];
+          },
+          {
+            foreignKeyName: "scheduled_reels_automation_id_fkey";
+            columns: ["automation_id"];
+            isOneToOne: false;
+            referencedRelation: "automations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scheduled_reels_instagram_account_id_fkey";
+            columns: ["instagram_account_id"];
+            isOneToOne: false;
+            referencedRelation: "instagram_accounts";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scheduled_reels_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "scheduled_reels_published_reel_id_fkey";
+            columns: ["published_reel_id"];
+            isOneToOne: false;
+            referencedRelation: "instagram_reels";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -1185,6 +1412,79 @@ export type Database = {
           stuck_events: number;
           stuck_jobs: number;
           uncertain_jobs: number;
+        }[];
+      };
+      get_studio_health: {
+        Args: never;
+        Returns: {
+          cleanup_due_count: number;
+          failed_count: number;
+          manual_cleanup_count: number;
+          max_daily_reels: number;
+          missed_window_hours: number;
+          processing_stuck: number;
+          retention_hours: number;
+          scheduled_due_overdue: number;
+          staging_bytes: number;
+          staging_videos: number;
+          studio_enabled: boolean;
+          unknown_count: number;
+        }[];
+      };
+      retry_reel_automation_activation: {
+        Args: { p_scheduled_reel_id: string };
+        Returns: {
+          automation_activation_status: string;
+          automation_id: string | null;
+          error_message: string | null;
+        }[];
+      };
+      begin_reel_publish: { Args: { p_attempt: number; p_id: string }; Returns: boolean };
+      claim_scheduled_reels: {
+        Args: { p_limit?: number; p_lock_timeout?: string; p_missed_window?: string };
+        Returns: Database["public"]["Tables"]["scheduled_reels"]["Row"][];
+      };
+      list_cloudinary_videos_for_cleanup: {
+        Args: { p_limit?: number };
+        Returns: {
+          cloudinary_delivery_type: string;
+          cloudinary_format: string | null;
+          cloudinary_public_id: string;
+          id: string;
+          ig_media_id: string | null;
+          publication_verified_at: string | null;
+          published_at: string | null;
+          status: string;
+        }[];
+      };
+      record_cloudinary_video_cleanup: {
+        Args: { p_deleted: boolean; p_error?: string; p_id: string };
+        Returns: undefined;
+      };
+      record_reel_publish_log: {
+        Args: {
+          p_details?: Json;
+          p_message: string;
+          p_scheduled_reel_id: string;
+          p_status: string;
+          p_step: string;
+        };
+        Returns: undefined;
+      };
+      record_reel_published: {
+        Args: {
+          p_caption?: string;
+          p_ig_media_id: string;
+          p_permalink?: string;
+          p_published_at?: string;
+          p_scheduled_reel_id: string;
+          p_verified?: boolean;
+        };
+        Returns: {
+          automation_activation_status: string;
+          automation_id: string | null;
+          publication_verified_at: string | null;
+          published_reel_id: string;
         }[];
       };
       begin_message_send: { Args: { p_attempt: number; p_id: string }; Returns: boolean };

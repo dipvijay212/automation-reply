@@ -14,6 +14,7 @@ import {
 import { listAuditLogs } from "@/services/audit-logs.service";
 
 export const metadata: Metadata = { title: "Audit Logs" };
+export const instant = false;
 
 export default async function AuditLogsPage({ searchParams }: PageProps<"/admin/audit-logs">) {
   await requireAdmin();

@@ -227,7 +227,48 @@ function queueStatusCheck(
   };
 }
 
-const EXPECTED_CRON_JOBS = ["send-private-reply", "refresh-instagram-token", "purge-webhook-events"];
+const EXPECTED_CRON_JOBS = [
+  "send-private-reply",
+  "poll-instagram-comments",
+  "refresh-instagram-token",
+  "purge-webhook-events",
+];
+
+async function studioHealthCheck(): Promise<HealthCheck> {
+  const base = { id: "content-studio", label: "Content Studio publisher & cleanup" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("get_studio_health");
+  const row = data?.[0];
+  if (error || !row) {
+    return {
+      ...base,
+      state: "warning",
+      detail: "Content Studio health RPC unavailable (apply latest migrations)",
+    };
+  }
+  const overdue = Number(row.scheduled_due_overdue ?? 0);
+  const stuck = Number(row.processing_stuck ?? 0);
+  const failed = Number(row.failed_count ?? 0);
+  const unknown = Number(row.unknown_count ?? 0);
+  const mb = (Number(row.staging_bytes ?? 0) / (1024 * 1024)).toFixed(1);
+  const summary = `${row.studio_enabled ? "Active" : "Paused"} · ${mb} MB staged (${row.staging_videos} videos) · ${row.cleanup_due_count} cleanup due · ${row.manual_cleanup_count} awaiting manual cleanup`;
+
+  if (stuck > 0 || overdue > 0) {
+    return {
+      ...base,
+      state: "error",
+      detail: `${overdue} overdue, ${stuck} stuck · ${summary}`,
+    };
+  }
+  if (!row.studio_enabled || failed > 0 || unknown > 0) {
+    return {
+      ...base,
+      state: "warning",
+      detail: `${failed} failed, ${unknown} unknown · ${summary}`,
+    };
+  }
+  return { ...base, state: "ok", detail: summary };
+}
 
 function cronStatusCheck(
   details: NonNullable<Awaited<ReturnType<typeof loadHealthDetails>>> | null,
@@ -469,14 +510,20 @@ export async function getSystemHealthReport(): Promise<SystemHealthReport> {
     ),
   ];
 
-  const [reachability, dbRes, igConn, callsCheck, storageCheck, cloudinaryPing] = await Promise.all([
-    supabaseReachability(),
-    databaseConnectivity(),
-    getInstagramConnection().catch(() => ({ state: "disconnected" as const, usable: false, account: null })),
-    edgeFunctionCalls(),
-    storageUsageCheck(),
-    pingCloudinary(),
-  ]);
+  const [reachability, dbRes, igConn, callsCheck, storageCheck, cloudinaryPing, studioCheck] =
+    await Promise.all([
+      supabaseReachability(),
+      databaseConnectivity(),
+      getInstagramConnection().catch(() => ({
+        state: "disconnected" as const,
+        usable: false,
+        account: null,
+      })),
+      edgeFunctionCalls(),
+      storageUsageCheck(),
+      pingCloudinary(),
+      studioHealthCheck(),
+    ]);
 
   const cloudinaryCheck: HealthCheck = {
     id: "cloudinary-connection",
@@ -498,6 +545,7 @@ export async function getSystemHealthReport(): Promise<SystemHealthReport> {
     cronStatusCheck(details),
     workerStatusCheck(details),
     rateLimit.check,
+    studioCheck,
     callsCheck,
     storageCheck,
     ...configChecks,

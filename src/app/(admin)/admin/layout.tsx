@@ -12,6 +12,8 @@ export const metadata: Metadata = {
   title: { default: "Admin", template: `%s · ${siteConfig.name} Admin` },
   robots: { index: false, follow: false },
 };
+// Every /admin route is auth-gated and loads live uncached Supabase data.
+export const instant = false;
 
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (

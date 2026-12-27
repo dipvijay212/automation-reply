@@ -25,6 +25,7 @@ import {
 } from "@/services/instagram.service";
 
 export const metadata: Metadata = { title: "Instagram" };
+export const instant = false;
 
 const RESULTS: Record<string, { tone: AlertTone; title: string; text?: string }> = {
   connected: { tone: "success", title: "Instagram account connected" },

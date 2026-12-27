@@ -19,6 +19,7 @@ import {
 import { getAutomationReel, listAutomations } from "@/services/automations.service";
 
 export const metadata: Metadata = { title: "Automations" };
+export const instant = false;
 
 export default async function AutomationsPage({ searchParams }: PageProps<"/admin/automations">) {
   await requireAdmin();

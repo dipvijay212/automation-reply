@@ -15,6 +15,7 @@ import { linkListParamsSchema, type LinkListParams } from "@/lib/validations/aff
 import { listProductOptions, searchAffiliateLinks } from "@/services/affiliate-links.service";
 
 export const metadata: Metadata = { title: "Affiliate Links" };
+export const instant = false;
 
 export default async function AffiliateLinksPage({
   searchParams,

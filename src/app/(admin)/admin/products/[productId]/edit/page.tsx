@@ -11,6 +11,7 @@ import { productToFormState } from "@/lib/products/form-state";
 import { getProductDetail, listProductCategories } from "@/services/products.service";
 
 export const metadata: Metadata = { title: "Edit product" };
+export const instant = false;
 
 export default async function EditProductPage({
   params,

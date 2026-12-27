@@ -9,6 +9,7 @@ import { RETAILER_LABELS, labelFor } from "@/lib/constants/domain";
 import { getAffiliateLink } from "@/services/affiliate-links.service";
 
 export const metadata: Metadata = { title: "Edit affiliate link" };
+export const instant = false;
 
 export default async function EditAffiliateLinkPage({
   params,

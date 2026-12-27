@@ -250,7 +250,8 @@ export type InstagramFunction =
   | "instagram-disconnect"
   | "refresh-instagram-token"
   | "instagram-test-reply"
-  | "sync-instagram-media";
+  | "sync-instagram-media"
+  | "publish-scheduled-reels";
 
 /** Calls an admin-only Edge Function with the admin's session. */
 export async function callInstagramFunction<T>(

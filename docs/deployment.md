@@ -17,7 +17,7 @@
 ### 1.2 Stack Summary
 - **Frontend:** Next.js 16 hosted on **Netlify Free** (`$0/month`, automatic HTTPS, zero Express server, zero Docker). Configured in [`netlify.toml`](../netlify.toml).
 - **Backend / DB / Storage / Jobs:** Hosted **Supabase Free** (`$0/month` — PostgreSQL + RLS + Vault, Private Storage `product-images` bucket, Deno Edge Functions, `pg_cron` + `pg_net`).
-- **Instagram Automation:** Meta **Instagram API with Instagram Login** (`graph.instagram.com`, v27.0) triggered only by official Meta webhooks and Supabase Cron.
+- **Instagram Automation:** Meta **Instagram API with Unified Login** (`graph.facebook.com`, v27.0) triggered only by official Meta webhooks and Supabase Cron.
 
 ---
 

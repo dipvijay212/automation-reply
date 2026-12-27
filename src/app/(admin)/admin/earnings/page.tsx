@@ -22,6 +22,7 @@ import { StatCard } from "@/components/dashboard/stat-card";
 import { getEarningTotals, listEarnings } from "@/services/earnings.service";
 
 export const metadata: Metadata = { title: "Earnings" };
+export const instant = false;
 
 export default async function EarningsPage({ searchParams }: PageProps<"/admin/earnings">) {
   await requireAdmin();

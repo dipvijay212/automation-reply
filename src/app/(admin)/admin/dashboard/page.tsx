@@ -46,6 +46,7 @@ import { getInstagramConnection } from "@/services/instagram.service";
 import { getSetupChecklist } from "@/services/setup-checklist.service";
 
 export const metadata: Metadata = { title: "Dashboard" };
+export const instant = false;
 
 export default async function DashboardPage({ searchParams }: PageProps<"/admin/dashboard">) {
   await requireAdmin();

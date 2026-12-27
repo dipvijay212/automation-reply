@@ -356,10 +356,12 @@ it("only skips the Supabase JWT where the caller can't have one", () => {
   const config = readFileSync("supabase/config.jsonc", "utf8");
   const open = [...config.matchAll(/"([\w-]+)": \{ "verify_jwt": false \}/g)].map((m) => m[1]);
   expect(open.sort()).toEqual([
+    "cleanup-reel-videos", // cron secret
     "health", // cron secret
     "instagram-callback", // single-use OAuth state
     "instagram-webhook", // Meta's signature
     "poll-instagram-comments", // cron secret
+    "publish-scheduled-reels", // cron secret or admin JWT
     "refresh-instagram-token", // cron secret or admin JWT
     "send-private-reply", // cron secret
   ]);

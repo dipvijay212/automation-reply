@@ -51,9 +51,14 @@ describe("matchesRetailer", () => {
   it("compares whole host names", () => {
     expect(matchesRetailer("https://www.amazon.in/dp/X", "amazon")).toBe(true);
     expect(matchesRetailer("https://dl.flipkart.com/s/X", "flipkart")).toBe(true);
+    expect(matchesRetailer("https://fktr.in/hutvDqp", "flipkart")).toBe(true);
+    expect(matchesRetailer("https://fkrt.it/xyz", "flipkart")).toBe(true);
+    expect(matchesRetailer("https://fkrt.co/xyz", "flipkart")).toBe(true);
+    expect(matchesRetailer("https://fkrt.cc/xyz", "flipkart")).toBe(true);
     expect(matchesRetailer("https://notamazon.in/dp/X", "amazon")).toBe(false);
     expect(matchesRetailer("https://amazon.in.evil.example/dp/X", "amazon")).toBe(false);
     expect(matchesRetailer("https://www.flipkart.com/p/x", "amazon")).toBe(false);
+    expect(matchesRetailer("https://fktr.in/hutvDqp", "amazon")).toBe(false);
   });
 });
 
@@ -142,6 +147,22 @@ describe("affiliateLinkFormSchema", () => {
 
   it("checks that the retailer, network and product link agree", () => {
     expect(errors({ retailer: "flipkart" })).toEqual(["originalUrl", "affiliateNetwork"]);
+    expect(
+      errors({
+        retailer: "flipkart",
+        affiliateNetwork: "earnkaro",
+        originalUrl: "https://fktr.in/hutvDqp",
+        affiliateUrl: "https://fktr.in/hutvDqp",
+      }),
+    ).toEqual([]);
+    expect(
+      errors({
+        retailer: "flipkart",
+        affiliateNetwork: "earnkaro",
+        originalUrl: "https://ekaro.in/enkr123",
+        affiliateUrl: "https://ekaro.in/enkr123",
+      }),
+    ).toEqual([]);
     expect(errors({ affiliateNetwork: "earnkaro" })).toEqual([]);
     expect(errors({ affiliateUrl: "javascript:alert(1)" })).toEqual(["affiliateUrl"]);
     expect(errors({ channels: ["email"] })).toEqual(["channels"]);

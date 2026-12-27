@@ -24,6 +24,7 @@ import { getPublicPageSettings } from "@/services/public-page.service";
 import { getAdminSettings, getRetentionPreview } from "@/services/settings.service";
 
 export const metadata: Metadata = { title: "Settings" };
+export const instant = false;
 
 export default async function SettingsPage() {
   await requireAdmin();

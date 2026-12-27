@@ -15,6 +15,7 @@ import { productListParamsSchema, type ProductListParams } from "@/lib/validatio
 import { listProductCategories, searchProducts } from "@/services/products.service";
 
 export const metadata: Metadata = { title: "Products" };
+export const instant = false;
 
 export default async function ProductsPage({ searchParams }: PageProps<"/admin/products">) {
   await requireAdmin();

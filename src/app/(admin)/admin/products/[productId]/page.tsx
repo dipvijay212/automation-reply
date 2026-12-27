@@ -22,6 +22,7 @@ import { getProductDetail } from "@/services/products.service";
 import { getAdminSettings } from "@/services/settings.service";
 
 export const metadata: Metadata = { title: "Product" };
+export const instant = false;
 
 const label = (map: Record<string, string>, key: string) => map[key] ?? key;
 

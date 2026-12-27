@@ -8,6 +8,7 @@ import { EMPTY_PRODUCT_FORM } from "@/lib/products/form-state";
 import { listProductCategories } from "@/services/products.service";
 
 export const metadata: Metadata = { title: "Add product" };
+export const instant = false;
 
 export default async function NewProductPage() {
   await requireAdmin();

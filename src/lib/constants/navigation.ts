@@ -4,6 +4,7 @@ import {
   Bot,
   Camera,
   Clapperboard,
+  Film,
   IndianRupee,
   LayoutDashboard,
   Link2,
@@ -48,6 +49,12 @@ export const adminNavigation: NavSection[] = [
         href: routes.admin.instagram,
         icon: Camera,
         description: "Account connection and webhooks",
+      },
+      {
+        title: "Content Studio",
+        href: routes.admin.studio,
+        icon: Film,
+        description: "Upload, schedule and publish Reels",
       },
       {
         title: "Reels",

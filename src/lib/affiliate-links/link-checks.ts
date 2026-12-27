@@ -26,7 +26,7 @@ export function linkUrlProblem(value: string): string | null {
 
 const RETAILER_HOSTS: Record<string, string[]> = {
   amazon: ["amazon.in", "amazon.com", "amzn.in", "amzn.to"],
-  flipkart: ["flipkart.com"],
+  flipkart: ["flipkart.com", "fktr.in", "fkrt.it", "fkrt.co", "fkrt.cc"],
 };
 
 function isOnHost(value: string, hosts: string[]): boolean {

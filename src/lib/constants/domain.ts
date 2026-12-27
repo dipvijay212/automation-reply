@@ -73,6 +73,49 @@ export const INSTAGRAM_PERMISSIONS = [
   "instagram_manage_messages",
 ] as const;
 
+/** Extra permission required by Content Studio to publish Reels via Unified Login. */
+export const CONTENT_PUBLISH_PERMISSION = "instagram_content_publish" as const;
+
+/** scheduled_reels.status (scheduled_reels_status_valid). */
+export const SCHEDULED_REEL_STATUSES = [
+  "uploading",
+  "draft",
+  "scheduled",
+  "creating_container",
+  "processing",
+  "publishing",
+  "published",
+  "failed",
+  "unknown",
+  "cancelled",
+] as const;
+
+export type ScheduledReelStatus = (typeof SCHEDULED_REEL_STATUSES)[number];
+
+export const SCHEDULED_REEL_STATUS_LABELS: Record<ScheduledReelStatus, string> = {
+  uploading: "Uploading",
+  draft: "Draft",
+  scheduled: "Scheduled",
+  creating_container: "Creating container",
+  processing: "Processing",
+  publishing: "Publishing",
+  published: "Published",
+  failed: "Failed",
+  unknown: "Checking status",
+  cancelled: "Cancelled",
+};
+
+/** Reel video constraints enforced in browser and server (Cloudinary Free + Meta Reels). */
+export const REEL_VIDEO_LIMITS = {
+  maxBytes: 100 * 1024 * 1024,
+  recommendedBytes: 50 * 1024 * 1024,
+  minDurationSec: 3,
+  maxDurationSec: 90,
+  maxCaptionLength: 2200,
+  maxHashtags: 30,
+  allowedFormats: ["mp4", "mov"] as const,
+} as const;
+
 // instagram_accounts_account_type_valid
 export const INSTAGRAM_ACCOUNT_TYPES = ["BUSINESS", "MEDIA_CREATOR"] as const;
 
@@ -187,6 +230,12 @@ export const SETTING_KEYS = {
   messagesRetentionDays: "messages.retention_days",
   auditRetentionDays: "audit.retention_days",
   clicksEnabled: "analytics.clicks_enabled",
+  studioEnabled: "studio.enabled",
+  studioDailySlots: "studio.daily_slots",
+  studioMaxDailyReels: "studio.max_daily_reels",
+  studioRetentionHours: "studio.retention_hours",
+  studioMissedWindowHours: "studio.missed_window_hours",
+  studioMaxRetries: "studio.max_retries",
 } as const;
 
 /** Supported product/default currencies (ISO 4217). */

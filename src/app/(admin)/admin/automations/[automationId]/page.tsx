@@ -21,6 +21,7 @@ import { formatDate, formatDateTime } from "@/lib/utils/format";
 import { getAutomation } from "@/services/automations.service";
 
 export const metadata: Metadata = { title: "Automation" };
+export const instant = false;
 
 function Field({ term, children }: { term: string; children: ReactNode }) {
   return (

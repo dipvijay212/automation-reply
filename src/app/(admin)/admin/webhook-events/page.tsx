@@ -19,6 +19,7 @@ import { getInstagramConnection } from "@/services/instagram.service";
 import { listWebhookEvents } from "@/services/webhook-events.service";
 
 export const metadata: Metadata = { title: "Webhook events" };
+export const instant = false;
 
 export default async function WebhookEventsPage({
   searchParams,

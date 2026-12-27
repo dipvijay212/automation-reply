@@ -70,7 +70,11 @@ export const affiliateLinkFormSchema = z
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
 
-    if (value.originalUrl !== "" && linkUrlProblem(value.originalUrl) === null) {
+    if (
+      value.originalUrl !== "" &&
+      value.originalUrl !== value.affiliateUrl &&
+      linkUrlProblem(value.originalUrl) === null
+    ) {
       if (!matchesRetailer(value.originalUrl, value.retailer)) {
         issue("originalUrl", `This link isn't on ${labelFor(RETAILER_LABELS, value.retailer)}`);
       }

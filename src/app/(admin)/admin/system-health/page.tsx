@@ -11,6 +11,7 @@ import { formatDateTime, formatNumber } from "@/lib/utils/format";
 import { getSystemHealthReport } from "@/services/system-health.service";
 
 export const metadata: Metadata = { title: "System Health" };
+export const instant = false;
 
 export default async function SystemHealthPage() {
   await requireAdmin();

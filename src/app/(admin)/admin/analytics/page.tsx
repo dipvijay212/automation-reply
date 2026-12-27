@@ -36,6 +36,7 @@ import {
 } from "@/services/analytics.service";
 
 export const metadata: Metadata = { title: "Analytics" };
+export const instant = false;
 
 export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/analytics">) {
   await requireAdmin();

@@ -20,6 +20,7 @@ import { getAutomationScope, getMediaSync, searchMedia } from "@/services/instag
 import { getInstagramConnection } from "@/services/instagram.service";
 
 export const metadata: Metadata = { title: "Reels" };
+export const instant = false;
 
 export default async function ReelsPage({ searchParams }: PageProps<"/admin/reels">) {
   await requireAdmin();

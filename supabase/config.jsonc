@@ -458,6 +458,8 @@
     "refresh-instagram-token": { "verify_jwt": false },
     "send-private-reply": { "verify_jwt": false },
     "poll-instagram-comments": { "verify_jwt": false },
+    "publish-scheduled-reels": { "verify_jwt": false },
+    "cleanup-reel-videos": { "verify_jwt": false },
     "instagram-connect": { "verify_jwt": true },
     "instagram-account-status": { "verify_jwt": true },
     "instagram-disconnect": { "verify_jwt": true },

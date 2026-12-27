@@ -9,6 +9,7 @@ import { getAutomationOptions } from "@/services/automations.service";
 import { getAdminSettings } from "@/services/settings.service";
 
 export const metadata: Metadata = { title: "Create automation" };
+export const instant = false;
 
 export default async function NewAutomationPage({
   searchParams,

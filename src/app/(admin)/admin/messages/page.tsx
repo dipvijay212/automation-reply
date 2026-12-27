@@ -19,6 +19,7 @@ import {
 } from "@/services/messages.service";
 
 export const metadata: Metadata = { title: "Messages" };
+export const instant = false;
 
 export default async function MessagesPage({ searchParams }: PageProps<"/admin/messages">) {
   await requireAdmin();
